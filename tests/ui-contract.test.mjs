@@ -29,7 +29,7 @@ test('every browser script referenced by the app exists and parses',()=>{
   }
 });
 
-test('workspace API failures use the shared, accessible feedback path',()=>{
+test('workspace API failures use shared accessible feedback and avoid native dialogs',()=>{
   for(const name of pageScripts.filter(x=>x!=='ui-feedback.js')){
     const source=readFileSync(new URL(name,publicDir),'utf8');
     assert.ok(source.includes('showApiError('),name+' must route API errors to shared feedback');
@@ -37,35 +37,7 @@ test('workspace API failures use the shared, accessible feedback path',()=>{
   }
   assert.match(html,/id="apiState"[^>]*role="status"[^>]*aria-live="polite"/);
   assert.ok(!html.includes('prompt(')&&!html.includes('window.prompt(')&&!html.includes('confirm(')&&!html.includes('window.confirm('),'main dashboard must not use native browser dialogs');
-  assert.ok(!html.includes('const $=s=>document.querySelector(s), $=s=>'),'main dashboard selectors must not redeclare 
-});
-
-test('frontend calls tenant-scoped APIs and does not persist access tokens',()=>{
-  assert.ok(html.includes("fetch('/api/v1'+path,"));
-  assert.ok(html.includes('/customers/me/recurring-basket'));
-  assert.ok(html.includes('/farmers/me/listings'));
-  assert.ok(!html.includes('localStorage'));
-  assert.ok(!html.includes('sessionStorage'));
-});
-
-test('public package trace exposes accessible loading and failure states',()=>{
-  const trace=readFileSync(new URL('../public/trace.html',import.meta.url),'utf8');
-  assert.match(trace,/id="traceContent"[^>]*role="status"[^>]*aria-live="polite"/);
-  assert.ok(trace.includes("root.setAttribute('role','alert')"));
-  const scripts=[...trace.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
-  assert.equal(scripts.length,1);
-  assert.doesNotThrow(()=>new Script(scripts[0][1]));
-});
-
-test('native mobile workspace exposes accessible loading, success and error feedback',()=>{
-  const app=readFileSync(new URL('../apps/mobile/App.js',import.meta.url),'utf8');
-  assert.ok(app.includes("accessibilityLiveRegion={error ? 'assertive' : 'polite'}"));
-  assert.ok(app.includes('{!!notice && <Message>'));
-  assert.ok(app.includes('{!!error && <Message error>'));
-  assert.ok(app.includes('ActivityIndicator'));
-  assert.ok(app.includes('if (busy) return <SafeAreaView'));
-});
-);
+  assert.ok(!html.includes('const $=s=>document.querySelector(s), $=s=>'),'main dashboard selectors must not redeclare $');
 });
 
 test('frontend calls tenant-scoped APIs and does not persist access tokens',()=>{

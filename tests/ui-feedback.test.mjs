@@ -77,4 +77,5 @@ test('status observer marks asynchronously inserted workspace messages', () => {
 test('shared dialog helpers fail safely when native dialog support is unavailable', async () => {
   assert.equal(await globalThis.KiraniUiFeedback.requestText({ title: 'Reason' }), null);
   assert.equal(await globalThis.KiraniUiFeedback.confirmAction({ title: 'Confirm' }), null);
+  assert.equal(await globalThis.KiraniUiFeedback.requestFields({ title: 'Details', fields: [] }), null);
 });
