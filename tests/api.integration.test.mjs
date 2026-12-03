@@ -201,6 +201,10 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(rescheduledPo.status,200);assert.equal(rescheduledPo.data.expectedDeliveryDate,revisedDate);
   const farmerPos=await call('farmer','/farmers/me/procurement-orders');
   assert.equal(farmerPos.status,200);assert.equal(farmerPos.data.length,2);assert.ok(farmerPos.data.some(x=>x.id===cancelPo.data.id&&x.status==='CANCELLED'));
+  const invalidAcceptedQuantity=await call('farmer','/farmers/me/procurement-orders/'+po.data.id+'/response',{method:'POST',body:JSON.stringify({decision:'accept',acceptedQuantity:11,reason:'Over-acceptance must be rejected'})});
+  assert.equal(invalidAcceptedQuantity.status,422);assert.equal(invalidAcceptedQuantity.error.code,'ACCEPTED_QUANTITY_INVALID');
+  const allocationAfterInvalidAcceptance=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[listing.data.id])).rows[0].q;
+  assert.equal(allocationAfterInvalidAcceptance,'10.000');
   const poResponse=await call('farmer','/farmers/me/procurement-orders/'+po.data.id+'/response',{method:'POST',body:JSON.stringify({decision:'accept',acceptedQuantity:8,reason:'Accepting available harvest quantity'})});
   assert.equal(poResponse.status,200);assert.equal(poResponse.data.status,'ACCEPTED');
   const allocated=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[listing.data.id])).rows[0].q;
