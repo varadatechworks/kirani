@@ -32,7 +32,7 @@ export async function handleFarmerProcurementRoutes(ctx){
   const p=await transaction(async c=>{const q=await c.query('INSERT INTO procurement_approval_policies(tenant_id,enabled,threshold_minor,updated_by,updated_at) VALUES($1,$2,$3,$4,now()) ON CONFLICT(tenant_id) DO UPDATE SET enabled=EXCLUDED.enabled,threshold_minor=EXCLUDED.threshold_minor,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING enabled,threshold_minor,updated_at',[auth.tenantId,b.enabled,b.thresholdMinor,auth.userId]);await audit(c,auth,cid,'procurement.approval_policy_updated','procurement_approval_policy',auth.tenantId,{enabled:b.enabled,thresholdMinor:String(b.thresholdMinor)});return q.rows[0];});
   return send(res,{enabled:p.enabled,thresholdMinor:String(p.threshold_minor),updatedAt:p.updated_at},cid),true;
  }
- const poApproval=path.match(/^\\/api\\/v1\\/admin\\/procurement\\/orders\\/([0-9a-f-]+)\\/approval$/i);
+ const poApproval=path.match(/^\/api\/v1\/admin\/procurement\/orders\/([0-9a-f-]+)\/approval$/i);
  if(method==='POST'&&poApproval){
   requireRole(auth,'admin');if(!uuid.test(poApproval[1]))fail(404,'PROCUREMENT_ORDER_NOT_FOUND','Purchase order was not found.');
   const b=await bodyJson(req);if(!['approve','reject'].includes(b.decision)||typeof b.reason!=='string'||b.reason.trim().length<3||b.reason.trim().length>500)fail(422,'PROCUREMENT_APPROVAL_INVALID','Choose approve or reject and provide a reason (3–500 characters).');
