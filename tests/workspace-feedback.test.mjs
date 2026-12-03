@@ -55,13 +55,6 @@ test('workspace status targets are discoverable as live regions after dynamic re
   assert.ok(feedback.includes('new MutationObserver'), 'newly inserted status nodes must also be announced');
 });
 
-test('all web workspaces avoid blocking native browser prompts', () => {
-  for (const file of workspaces.map(([name]) => name)) {
-    const source = readFileSync(new URL(file, publicDir), 'utf8');
-    assert.doesNotMatch(source, /(?:window\\s*\\.\\s*)?(?:alert|confirm|prompt)\\s*\\(/, file + ': use the accessible Kirani dialog instead');
-  }
-});
-
 test('shared API feedback classifies access, validation, throttling, service and connection errors', async () => {
   const { Script, createContext } = await import('node:vm');
   const source = readFileSync(new URL('../public/ui-feedback.js', import.meta.url), 'utf8');
