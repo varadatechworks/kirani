@@ -220,7 +220,6 @@ export async function handleFarmerProcurementRoutes(ctx){
    if(!rfq.rowCount)fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
    if(rfq.rows[0].status!=='OPEN'||new Date(rfq.rows[0].quote_deadline)<=new Date())fail(409,'PROCUREMENT_RFQ_CLOSED','This quotation request is no longer accepting offers.');
    if(b.expectedDeliveryDate>String(rfq.rows[0].expected_delivery_date).slice(0,10))fail(422,'PROCUREMENT_QUOTE_DELIVERY_INVALID','The offered delivery date cannot be later than the RFQ delivery date.');
-   if(b.validUntil&&b.validUntil<String(rfq.rows[0].expected_delivery_date).slice(0,10))fail(422,'PROCUREMENT_QUOTE_VALIDITY_INVALID','The quotation validity must cover the requested delivery date.');
    const profile=await c.query("SELECT 1 FROM farmer_profiles WHERE tenant_id=$1 AND farmer_id=$2 AND verification_status='APPROVED'",[auth.tenantId,auth.userId]);
    if(!profile.rowCount)fail(403,'FARMER_NOT_VERIFIED','An approved farmer profile is required to submit a quotation.');
    const listing=await c.query("SELECT * FROM farmer_listings WHERE id=$1 AND tenant_id=$2 AND farmer_id=$3 AND product_id=$4 AND status='APPROVED' FOR UPDATE",[b.listingId,auth.tenantId,auth.userId,rfq.rows[0].product_id]);
