@@ -44,7 +44,7 @@ test('workspace status targets are discoverable as live regions after dynamic re
   const feedback = readFileSync(new URL('../public/ui-feedback.js', import.meta.url), 'utf8');
   const expectedTargets = [
     '#kcPreview', '#kfStatus', '#dwGpsStatus', '#pkFeedback',
-    '#pwStatus', '.kc-empty', '.kf-empty', '.kf-muted', '.ap-empty', '.dw-empty'
+    '#pwStatus', '#apRfqs', '#kfRfqs', '.kc-empty', '.kf-empty', '.kf-muted', '.ap-empty', '.dw-empty'
   ];
   for (const target of expectedTargets) {
     assert.ok(feedback.includes(target), 'shared live-region observer must cover ' + target);
@@ -67,4 +67,15 @@ test('shared API feedback classifies access, validation, throttling, service and
   assert.deepEqual({ ...classify({ status: 429 }) }, { state: 'throttled', label: 'Too many requests' });
   assert.deepEqual({ ...classify({ status: 503 }) }, { state: 'service', label: 'Service issue' });
   assert.deepEqual({ ...classify({ message: 'Network connection failed' }) }, { state: 'connection', label: 'Connection issue' });
+});
+
+test('RFQ admin and farmer pages expose creation, comparison, submission and award feedback', () => {
+  const admin = readFileSync(new URL('admin-procurement.js', publicDir), 'utf8');
+  const farmer = readFileSync(new URL('farmer-workspace.js', publicDir), 'utf8');
+  for (const marker of ['/admin/procurement/rfqs', 'Award & create PO', 'KiraniUiFeedback.requestText']) {
+    assert.ok(admin.includes(marker), 'admin RFQ workflow must include ' + marker);
+  }
+  for (const marker of ['/farmers/me/procurement/rfqs', '/quotes', 'Farmer quotation submitted']) {
+    assert.ok(farmer.includes(marker), 'farmer RFQ workflow must include ' + marker);
+  }
 });
