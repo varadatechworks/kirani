@@ -423,6 +423,12 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(basket.status,200);assert.equal(basket.data.items.length,1);assert.equal(basket.data.items[0].quantity,'2.000');
   const address=await call('customer','/customers/me/addresses',{method:'POST',body:JSON.stringify({label:'Home',recipientName:'CI Customer',phone:'+919876543210',line1:'12 Test Road',locality:'Test Layout',city:'Bengaluru',state:'Karnataka',postalCode:'560001',isDefault:true})});
   assert.equal(address.status,200);assert.equal(address.data.isDefault,true);
+  const invalidAddressUpdate=await call('customer','/customers/me/addresses/'+address.data.id,{method:'PUT',body:JSON.stringify({})});assert.equal(invalidAddressUpdate.status,422);
+  const malformedAddressUpdate=await call('customer','/customers/me/addresses/bad',{method:'PUT',body:JSON.stringify({label:'Home',recipientName:'CI Customer',phone:'+919876543210',line1:'12 Test Road',locality:'Test Layout',city:'Bengaluru',state:'Karnataka',postalCode:'560001'})});assert.equal(malformedAddressUpdate.status,404);
+  const missingAddressUpdate=await call('customer','/customers/me/addresses/'+randomUUID(),{method:'PUT',body:JSON.stringify({label:'Home',recipientName:'CI Customer',phone:'+919876543210',line1:'12 Test Road',locality:'Test Layout',city:'Bengaluru',state:'Karnataka',postalCode:'560001'})});assert.equal(missingAddressUpdate.status,404);
+  const updatedAddress=await call('customer','/customers/me/addresses/'+address.data.id,{method:'PUT',body:JSON.stringify({label:'Home Updated',recipientName:'CI Customer Updated',phone:'+919876543210',line1:'12 Test Road',locality:'Test Layout',city:'Bengaluru',state:'Karnataka',postalCode:'560001',isDefault:true})});assert.equal(updatedAddress.status,200);assert.equal(updatedAddress.data.label,'Home Updated');assert.equal(updatedAddress.data.isDefault,true);
+  const nonDefaultAddress=await call('customer','/customers/me/addresses/'+address.data.id,{method:'PUT',body:JSON.stringify({label:'Home Updated',recipientName:'CI Customer Updated',phone:'+919876543210',line1:'12 Test Road',locality:'Test Layout',city:'Bengaluru',state:'Karnataka',postalCode:'560001',isDefault:false})});assert.equal(nonDefaultAddress.status,200);assert.equal(nonDefaultAddress.data.isDefault,false);
+  const crossTenantAddressUpdate=await call('otherCustomer','/customers/me/addresses/'+address.data.id,{method:'PUT',body:JSON.stringify({label:'Other tenant',recipientName:'Other Customer',phone:'+919876543210',line1:'12 Test Road',locality:'Test Layout',city:'Bengaluru',state:'Karnataka',postalCode:'560001'})});assert.equal(crossTenantAddressUpdate.status,404);
   const addresses=await call('customer','/customers/me/addresses');
   assert.equal(addresses.status,200);assert.equal(addresses.data.length,1);
   const deliveryDate=(await pool.query('SELECT (current_date+1)::text AS d')).rows[0].d;
@@ -596,6 +602,10 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(secondCancel.status,409);
   const adminAddressAccess=await call('admin','/customers/me/addresses');
   assert.equal(adminAddressAccess.status,403);
+  const malformedAddressDelete=await call('customer','/customers/me/addresses/bad',{method:'DELETE'});assert.equal(malformedAddressDelete.status,404);
+  const crossTenantAddressDelete=await call('otherCustomer','/customers/me/addresses/'+address.data.id,{method:'DELETE'});assert.equal(crossTenantAddressDelete.status,404);
+  const deletedAddress=await call('customer','/customers/me/addresses/'+address.data.id,{method:'DELETE'});assert.equal(deletedAddress.status,200);assert.equal(deletedAddress.data.archived,true);
+  const addressesAfterDelete=await call('customer','/customers/me/addresses');assert.equal(addressesAfterDelete.status,200);assert.equal(addressesAfterDelete.data.length,0);
 
   // Authorization is resolved from current database membership, not stale JWT role claims.
   await pool.query('DELETE FROM user_roles WHERE user_id=$1 AND role_id=$2',[userIds.admin,roleIds.admin]);
