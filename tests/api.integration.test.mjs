@@ -342,8 +342,6 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const stageTemplate=await call('admin','/admin/processing/facilities/'+facility.data.id+'/stages',{method:'POST',body:JSON.stringify({code:'CLEAN',name:'Cleaning',sequence:1})});
   assert.equal(stageTemplate.status,200);
   const invalidAssignment=await call('admin','/admin/processing/facilities/'+facility.data.id+'/users',{method:'POST',body:JSON.stringify({userId:'bad'})});assert.equal(invalidAssignment.status,422);
-  const assignment=await call('admin','/admin/processing/facilities/'+facility.data.id+'/users',{method:'POST',body:JSON.stringify({userId:userIds.mill_operator})});
-  assert.equal(assignment.status,200);assert.equal(assignment.data.active,true);
   const sourceForMill=inventoryLots.data[1];
   const invalidMillJob=await call('admin','/admin/processing/jobs',{method:'POST',body:JSON.stringify({})});assert.equal(invalidMillJob.status,422);
   const missingMillSource=await call('admin','/admin/processing/jobs',{method:'POST',body:JSON.stringify({jobNumber:'MILL-MISSING-'+randomUUID(),facilityId:facility.data.id,sourceLotId:randomUUID(),inputQuantity:0.5,unitCode:'KG',processName:'Paddy cleaning'})});assert.equal(missingMillSource.status,404);
@@ -351,13 +349,14 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const insufficientMillStock=await call('admin','/admin/processing/jobs',{method:'POST',body:JSON.stringify({jobNumber:'MILL-STOCK-'+randomUUID(),facilityId:facility.data.id,sourceLotId:sourceForMill.id,inputQuantity:999,unitCode:'KG',processName:'Paddy cleaning'})});assert.equal(insufficientMillStock.status,409);
   const millJob=await call('admin','/admin/processing/jobs',{method:'POST',body:JSON.stringify({jobNumber:'MILL-CI-'+randomUUID(),facilityId:facility.data.id,sourceLotId:sourceForMill.id,inputQuantity:0.5,unitCode:'KG',processName:'Paddy cleaning'})});
   assert.equal(millJob.status,200);assert.equal(millJob.data.status,'ASSIGNED');
-  const assignedJobs=await call('mill_operator','/mill/processing/jobs');
   const adminJobs=await call('admin','/admin/processing/jobs');assert.equal(adminJobs.status,200);assert.ok(adminJobs.data.some(x=>x.id===millJob.data.id));
-  const unauthorizedStages=await call('otherMill','/mill/processing/jobs/'+millJob.data.id+'/stages');assert.equal(unauthorizedStages.status,403);
+  const customerStageAccess=await call('customer','/mill/processing/jobs/'+millJob.data.id+'/stages');assert.equal(customerStageAccess.status,403);
+  const unauthorizedStages=await call('mill_operator','/mill/processing/jobs/'+millJob.data.id+'/stages');assert.equal(unauthorizedStages.status,403);
   const invalidStageJobId=await call('mill_operator','/mill/processing/jobs/bad/stages');assert.equal(invalidStageJobId.status,404);
   const missingStageJob=await call('mill_operator','/mill/processing/jobs/'+randomUUID()+'/stages');assert.equal(missingStageJob.status,404);
+  const assignment=await call('admin','/admin/processing/facilities/'+facility.data.id+'/users',{method:'POST',body:JSON.stringify({userId:userIds.mill_operator})});assert.equal(assignment.status,200);assert.equal(assignment.data.active,true);
+  const assignedJobs=await call('mill_operator','/mill/processing/jobs');assert.equal(assignedJobs.status,200);assert.ok(assignedJobs.data.some(x=>x.id===millJob.data.id));
   const emptyStages=await call('mill_operator','/mill/processing/jobs/'+millJob.data.id+'/stages');assert.equal(emptyStages.status,200);assert.deepEqual(emptyStages.data,[]);
-  assert.equal(assignedJobs.status,200);assert.ok(assignedJobs.data.some(x=>x.id===millJob.data.id));
   const wrongScopeAccept=await call('admin','/admin/processing/jobs/'+millJob.data.id+'/accept',{method:'POST',body:JSON.stringify({})});assert.equal(wrongScopeAccept.status,409);
   const prematureReceive=await call('mill_operator','/mill/processing/jobs/'+millJob.data.id+'/receive',{method:'POST',body:JSON.stringify({})});assert.equal(prematureReceive.status,409);
   const acceptedJob=await call('mill_operator','/mill/processing/jobs/'+millJob.data.id+'/accept',{method:'POST',body:JSON.stringify({})});
