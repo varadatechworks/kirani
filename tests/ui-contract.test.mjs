@@ -1,14 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { Script } from 'node:vm';
 
+const publicDir=new URL('../public/',import.meta.url);
 const html=readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
-test('inline browser application script parses successfully',()=>{
-  const scripts=html.split('<script>').slice(1).map(part=>part.split('</script>')[0]);
-  assert.equal(scripts.length,1,'expected one application script');
-  assert.doesNotThrow(()=>new Script(scripts[0]));
+const pageScripts=[
+  'ui-feedback.js',
+  'customer-orders.js',
+  'farmer-workspace.js',
+  'processing-workspace.js',
+  'packing-workspace.js',
+  'delivery-workspace.js',
+  'admin-procurement.js',
+  'finance-workspace.js'
+];
+
+test('every browser script referenced by the app exists and parses',()=>{
+  const tags=[...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
+  const inline=tags.filter(([,attrs])=>!/\\bsrc\\s*=/.test(attrs));
+  assert.equal(inline.length,1,'expected one inline application script');
+  for(const [, , source] of inline)assert.doesNotThrow(()=>new Script(source));
+  for(const name of pageScripts){
+    const file=new URL(name,publicDir);
+    assert.ok(existsSync(file),name+' must exist');
+    assert.doesNotThrow(()=>new Script(readFileSync(file,'utf8')),name+' must parse');
+    assert.ok(html.includes('src="/'+name+'"'),name+' must be loaded by the application');
+  }
 });
+
+test('workspace API failures use the shared, accessible feedback path',()=>{
+  for(const name of pageScripts.filter(x=>x!=='ui-feedback.js')){
+    const source=readFileSync(new URL(name,publicDir),'utf8');
+    assert.ok(source.includes('showApiError('),name+' must route API errors to shared feedback');
+  }
+  assert.match(html,/id="apiState"[^>]*role="status"[^>]*aria-live="polite"/);
+});
+
 test('frontend calls tenant-scoped APIs and does not persist access tokens',()=>{
   assert.ok(html.includes("fetch('/api/v1'+path,"));
   assert.ok(html.includes('/customers/me/recurring-basket'));
