@@ -30,3 +30,19 @@ test('rate limiter bounds key growth and rejects unsafe configuration',()=>{
  assert.throws(()=>createRateLimiter({windowMs:10}));
  assert.throws(()=>createRateLimiter({maxKeys:10}));
 });
+
+test('rate limiter handles missing request metadata and ignores untrusted forwarded headers',()=>{
+ const limiter=createRateLimiter({limit:2,windowMs:5000,trustProxy:true});
+ assert.equal(limiter.consume({},1000).allowed,true);
+ assert.equal(limiter.consume({headers:{'x-forwarded-for':42},socket:{}},1001).allowed,true);
+ assert.equal(limiter.consume({headers:{'x-forwarded-for':'   '},socket:{remoteAddress:'unknown'}},1002).allowed,false);
+});
+
+test('rate limiter removes expired buckets before enforcing its key cap',()=>{
+ const limiter=createRateLimiter({limit:3,windowMs:1000,maxKeys:100});
+ for(let i=0;i<100;i++) limiter.consume({socket:{remoteAddress:'stale-'+i}},1000);
+ assert.equal(limiter.size(),100);
+ const result=limiter.consume({socket:{remoteAddress:'fresh-client'}},2500);
+ assert.equal(result.allowed,true);
+ assert.equal(limiter.size(),1);
+});
