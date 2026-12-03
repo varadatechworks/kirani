@@ -256,6 +256,12 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(rejectedPo.status,200);assert.equal(rejectedPo.data.status,'REJECTED');
   const approvalAllocation=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[approvalListing.id])).rows[0].q;
   assert.equal(approvalAllocation,'2.000');
+  const pendingCancelPo=await call('admin','/admin/procurement/orders',{method:'POST',body:JSON.stringify({poNumber:'PO-PENDING-CANCEL-'+randomUUID(),farmerId:userIds.farmer,listingId:approvalListing.id,quantity:1,unitPriceMinor:60000,expectedDeliveryDate})});
+  assert.equal(pendingCancelPo.status,200);assert.equal(pendingCancelPo.data.status,'PENDING_APPROVAL');
+  const cancelledPendingPo=await call('admin','/admin/procurement/orders/'+pendingCancelPo.data.id+'/cancel',{method:'POST',body:JSON.stringify({reason:'Demand changed before second-person approval'})});
+  assert.equal(cancelledPendingPo.status,200);assert.equal(cancelledPendingPo.data.status,'CANCELLED');
+  const allocationAfterPendingCancel=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[approvalListing.id])).rows[0].q;
+  assert.equal(allocationAfterPendingCancel,'2.000');
   await pool.query("UPDATE farmer_listings SET status='SUSPENDED' WHERE id=$1 AND tenant_id=$2",[approvalListing.id,tenant]);
   const payables=await call('admin','/admin/farmer-payables');
   assert.equal(payables.status,200);assert.equal(payables.data.length,3);
