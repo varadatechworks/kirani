@@ -237,6 +237,33 @@ export async function handleFarmerProcurementRoutes(ctx){
   });
   return send(res,{id:r.id,rfqId:r.rfq_id,offeredQuantity:String(r.offered_quantity),unitPriceMinor:String(r.unit_price_minor),expectedDeliveryDate:String(r.expected_delivery_date).slice(0,10),validUntil:r.valid_until?String(r.valid_until).slice(0,10):null,status:r.status},cid),true;
  }
+
+ const rfqCancel=path.match(/^\/api\/v1\/admin\/procurement\/rfqs\/([0-9a-f-]+)\/cancel$/i);
+ if(method==='POST'&&rfqCancel){
+  requireRole(auth,'admin');if(!uuid.test(rfqCancel[1]))fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
+  const b=await bodyJson(req);if(typeof b.reason!=='string'||b.reason.trim().length<3||b.reason.trim().length>500)fail(422,'PROCUREMENT_RFQ_CANCEL_INVALID','Provide a cancellation reason between 3 and 500 characters.');
+  const r=await transaction(async c=>{
+   const q=await c.query('SELECT * FROM procurement_rfqs WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[rfqCancel[1],auth.tenantId]);
+   if(!q.rowCount)fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
+   if(q.rows[0].status!=='OPEN')fail(409,'PROCUREMENT_RFQ_CLOSED','Only an open RFQ can be cancelled.');
+   const u=await c.query("UPDATE procurement_rfqs SET status='CANCELLED',notes=concat_ws(E'\\n',notes,$1),updated_at=now() WHERE id=$2 AND tenant_id=$3 RETURNING *",[('Cancelled: '+b.reason.trim()),rfqCancel[1],auth.tenantId]);
+   await c.query("UPDATE procurement_rfq_quotes SET status='WITHDRAWN',updated_at=now() WHERE rfq_id=$1 AND tenant_id=$2 AND status='SUBMITTED'",[rfqCancel[1],auth.tenantId]);
+   await audit(c,auth,cid,'procurement_rfq.cancelled','procurement_rfq',rfqCancel[1],{reason:b.reason.trim()});
+   return u.rows[0];
+  });return send(res,rfqShape(r),cid),true;
+ }
+ const rfqWithdraw=path.match(/^\/api\/v1\/farmers\/me\/procurement\/rfqs\/([0-9a-f-]+)\/withdraw$/i);
+ if(method==='POST'&&rfqWithdraw){
+  requireRole(auth,'farmer');if(!uuid.test(rfqWithdraw[1]))fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
+  const r=await transaction(async c=>{
+   const q=await c.query("SELECT * FROM procurement_rfq_quotes WHERE rfq_id=$1 AND tenant_id=$2 AND farmer_id=$3 FOR UPDATE",[rfqWithdraw[1],auth.tenantId,auth.userId]);
+   if(!q.rowCount)fail(404,'PROCUREMENT_QUOTE_NOT_FOUND','Your quotation was not found.');
+   if(q.rows[0].status!=='SUBMITTED')fail(409,'PROCUREMENT_QUOTE_ALREADY_DECIDED','Only a submitted quotation can be withdrawn.');
+   const u=await c.query("UPDATE procurement_rfq_quotes SET status='WITHDRAWN',updated_at=now() WHERE id=$1 AND tenant_id=$2 RETURNING *",[q.rows[0].id,auth.tenantId]);
+   await audit(c,auth,cid,'procurement_rfq.quote_withdrawn','procurement_rfq_quote',q.rows[0].id,{rfqId:rfqWithdraw[1]});
+   return u.rows[0];
+  });return send(res,{id:r.id,rfqId:r.rfq_id,status:r.status},cid),true;
+ }
  const rfqAward=path.match(/^\/api\/v1\/admin\/procurement\/rfqs\/([0-9a-f-]+)\/award$/i);
  if(method==='POST'&&rfqAward){
   requireRole(auth,'admin');if(!uuid.test(rfqAward[1]))fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
