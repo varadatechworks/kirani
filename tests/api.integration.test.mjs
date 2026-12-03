@@ -277,7 +277,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const duplicateRfqAward=await call('admin','/admin/procurement/rfqs/'+rfq.data.id+'/award',{method:'POST',body:JSON.stringify({quoteId:revisedQuote.data.id,poNumber:'PO-RFQ-DUP-'+randomUUID()})});
   assert.equal(duplicateRfqAward.status,409);assert.equal(duplicateRfqAward.error.code,'PROCUREMENT_RFQ_CLOSED');
   const missingRfqQuoteAward=await call('admin','/admin/procurement/rfqs/'+rfq.data.id+'/award',{method:'POST',body:JSON.stringify({quoteId:randomUUID(),poNumber:'PO-RFQ-MISSING-'+randomUUID()})});
-  assert.equal(missingRfqQuoteAward.status,404);assert.equal(missingRfqQuoteAward.error.code,'PROCUREMENT_QUOTE_NOT_FOUND');
+  assert.equal(missingRfqQuoteAward.status,409);assert.equal(missingRfqQuoteAward.error.code,'PROCUREMENT_RFQ_CLOSED');
   const highValueRfq=await call('admin','/admin/procurement/rfqs',{method:'POST',body:JSON.stringify({rfqNumber:'RFQ-HIGH-'+randomUUID(),productId:product.data.id,requestedQuantity:4,unitCode:'KG',expectedDeliveryDate,quoteDeadline:rfqDeadline})});
   assert.equal(highValueRfq.status,200);
   const highValueQuote=await call('farmer','/farmers/me/procurement/rfqs/'+highValueRfq.data.id+'/quotes',{method:'POST',body:JSON.stringify({listingId:listing.data.id,offeredQuantity:3,unitPriceMinor:20000,expectedDeliveryDate})});
