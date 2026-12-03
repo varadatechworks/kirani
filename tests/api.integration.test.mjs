@@ -256,6 +256,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(rejectedPo.status,200);assert.equal(rejectedPo.data.status,'REJECTED');
   const approvalAllocation=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[approvalListing.id])).rows[0].q;
   assert.equal(approvalAllocation,'2.000');
+  await pool.query("UPDATE farmer_listings SET status='SUSPENDED' WHERE id=$1 AND tenant_id=$2",[approvalListing.id,tenant]);
   const payables=await call('admin','/admin/farmer-payables');
   assert.equal(payables.status,200);assert.equal(payables.data.length,3);
   const farmerPayables=await call('farmer','/farmers/me/payables');
