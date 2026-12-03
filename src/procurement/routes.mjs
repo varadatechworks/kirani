@@ -119,7 +119,7 @@ export async function handleFarmerProcurementRoutes(ctx){
   const r=await transaction(async c=>{
    const q=await c.query('SELECT * FROM procurement_orders WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[poCancel[1],auth.tenantId]);
    if(!q.rowCount)fail(404,'PROCUREMENT_ORDER_NOT_FOUND','Purchase order was not found.');
-   if(!['ISSUED','ACCEPTED'].includes(q.rows[0].status))fail(409,'PROCUREMENT_ORDER_STATE_CONFLICT','Only issued or accepted purchase orders with no goods receipts can be cancelled.');
+   if(!['PENDING_APPROVAL','ISSUED','ACCEPTED'].includes(q.rows[0].status))fail(409,'PROCUREMENT_ORDER_STATE_CONFLICT','Only pending-approval, issued or accepted purchase orders with no goods receipts can be cancelled.');
    const items=await c.query('SELECT listing_id,COALESCE(quantity_accepted,quantity_ordered) AS allocation_to_release FROM procurement_order_items WHERE procurement_order_id=$1 AND tenant_id=$2',[poCancel[1],auth.tenantId]);
    for(const item of items.rows)await c.query('UPDATE farmer_listings SET allocated_quantity=GREATEST(0,allocated_quantity-$1) WHERE id=$2 AND tenant_id=$3',[item.allocation_to_release,item.listing_id,auth.tenantId]);
    const u=await c.query("UPDATE procurement_orders SET status='CANCELLED',response_note=$1,updated_at=now() WHERE id=$2 AND tenant_id=$3 RETURNING *,expected_delivery_date::text AS expected_delivery_date",[b.reason.trim(),poCancel[1],auth.tenantId]);
