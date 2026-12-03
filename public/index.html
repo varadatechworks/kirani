@@ -38,7 +38,7 @@
 </main></div><div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/ui-feedback.js"></script>
 <script>
-const $=s=>document.querySelector(s), $=s=>[...document.querySelectorAll(s)];
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let role='admin';const toast=(msg,type='info')=>{const t=$('#toast');t.textContent=msg;t.classList.toggle('error',type==='error');t.setAttribute('aria-live',type==='error'?'assertive':'polite');t.classList.add('show');clearTimeout(window._toast);window._toast=setTimeout(()=>t.classList.remove('show'),type==='error'?6000:2600)};
 function setPage(page){const names={overview:'Overview',orders:'Orders & cycles',catalogue:'Catalogue',farmers:'Farmers & sourcing',traceability:'Traceability',finance:'Finance & loyalty',reports:'Reports',support:'Support inbox',settings:'Settings'};$('#crumb').textContent=names[page]||'Overview';$('#pageTitle').textContent=page==='overview'?'Good evening, Kirani team ✳':names[page];$('#pageSubtitle').textContent=page==='overview'?'Here\'s the pulse of your sourcing and fulfilment operations.':'Explore '+(names[page]||'Kirani')+' workflows and operational details.';$$('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));if(page!=='overview')toast(names[page]+' module preview — sample data only');$('#sidebar').classList.remove('open')}
 $$('#nav button').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.page)));$$('[data-page]').filter(b=>!b.closest('#nav')).forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.page)));
