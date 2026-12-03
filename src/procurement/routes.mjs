@@ -29,7 +29,8 @@ export async function handleFarmerProcurementRoutes(ctx){
    if(listing.rows[0].verification_status!=='APPROVED')fail(409,'FARMER_NOT_VERIFIED','The farmer profile must be approved before procurement.');
    const available=qtyMilli(listing.rows[0].available_quantity)-qtyMilli(listing.rows[0].allocated_quantity??0);if(quantity>available)fail(409,'INSUFFICIENT_LISTING_QUANTITY','The requested quantity exceeds the unallocated farmer availability.');
    const total=(BigInt(b.unitPriceMinor)*quantity+500n)/1000n;
-   const po=await c.query("INSERT INTO procurement_orders(tenant_id,po_number,farmer_id,status,expected_delivery_date,created_by) VALUES($1,$2,$3,'ISSUED',$4,$5) RETURNING *",[auth.tenantId,b.poNumber.trim(),b.farmerId,b.expectedDeliveryDate,auth.userId]);
+   const po=await c.query("INSERT INTO procurement_orders(tenant_id,po_number,farmer_id,status,expected_delivery_date,created_by) VALUES($1,$2,$3,'ISSUED',$4,$5) ON CONFLICT(tenant_id,po_number) DO NOTHING RETURNING *",[auth.tenantId,b.poNumber.trim(),b.farmerId,b.expectedDeliveryDate,auth.userId]);
+   if(!po.rowCount)fail(409,'PROCUREMENT_PO_NUMBER_CONFLICT','A purchase order with this number already exists for this tenant.');
    const item=await c.query('INSERT INTO procurement_order_items(tenant_id,procurement_order_id,listing_id,product_id,quantity_ordered,unit_code,unit_price_minor,line_total_minor) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',[auth.tenantId,po.rows[0].id,b.listingId,listing.rows[0].product_id,Number(quantity)/1000,listing.rows[0].unit_code,b.unitPriceMinor,total.toString()]);
    await c.query('UPDATE farmer_listings SET allocated_quantity=allocated_quantity+$1 WHERE id=$2 AND tenant_id=$3',[Number(quantity)/1000,b.listingId,auth.tenantId]);
    await audit(c,auth,cid,'procurement_order.issued','procurement_order',po.rows[0].id,{poNumber:b.poNumber.trim(),listingId:b.listingId,quantity:String(quantity),totalMinor:total.toString()});
