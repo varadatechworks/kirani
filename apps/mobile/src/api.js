@@ -1,4 +1,4 @@
-import { API_BASE_URL } from './config.js';
+import { getApiBaseUrl } from './config.js';
 
 export class ApiError extends Error {
   constructor(message, status, code) {
@@ -10,7 +10,8 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest(path, { token, method = 'GET', body, signal, headers: extraHeaders = {} } = {}) {
-  if (!API_BASE_URL) throw new ApiError('The Kirani API address is not configured.', 0, 'API_NOT_CONFIGURED');
+  const apiBaseUrl = getApiBaseUrl();
+  if (!apiBaseUrl) throw new ApiError('The Kirani API address is not configured.', 0, 'API_NOT_CONFIGURED');
   const headers = { Accept: 'application/json' };
   if (token) headers.Authorization = 'Bearer ' + token;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -19,7 +20,7 @@ export async function apiRequest(path, { token, method = 'GET', body, signal, he
   }
   let response;
   try {
-    response = await fetch(API_BASE_URL + '/api/v1' + path, {
+    response = await fetch(apiBaseUrl + '/api/v1' + path, {
       method, headers, signal,
       body: body === undefined ? undefined : JSON.stringify(body)
     });
