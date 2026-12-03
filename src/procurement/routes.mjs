@@ -21,6 +21,37 @@ export async function handleFarmerProcurementRoutes(ctx){
   const next={approve:'APPROVED',reject:'REJECTED',suspend:'SUSPENDED'}[b.decision];
   const r=await transaction(async c=>{const q=await c.query('SELECT * FROM farmer_profiles WHERE farmer_id=$1 AND tenant_id=$2 FOR UPDATE',[profileDecision[1],auth.tenantId]);if(!q.rowCount)fail(404,'FARMER_PROFILE_NOT_FOUND','Farmer profile was not found.');if(q.rows[0].farmer_id===auth.userId)fail(403,'MAKER_CHECKER_REQUIRED','A farmer cannot review their own profile.');const u=await c.query('UPDATE farmer_profiles SET verification_status=$1,verification_note=$2,verified_by=$3,verified_at=now(),updated_at=now() WHERE id=$4 RETURNING *',[next,b.reason.trim(),auth.userId,q.rows[0].id]);await audit(c,auth,cid,'farmer_profile.'+b.decision,'farmer_profile',q.rows[0].id,{reason:b.reason.trim()});return u.rows[0];});return send(res,profileShape(r),cid),true;
  }
+ if(method==='GET'&&path==='/api/v1/admin/procurement/approval-policy'){
+  requireRole(auth,'admin');
+  const q=await db.query('SELECT enabled,threshold_minor,updated_at FROM procurement_approval_policies WHERE tenant_id=$1',[auth.tenantId]);
+  const p=q.rows[0];return send(res,p?{enabled:p.enabled,thresholdMinor:String(p.threshold_minor),updatedAt:p.updated_at}:{enabled:false,thresholdMinor:'100000',updatedAt:null},cid),true;
+ }
+ if(method==='PUT'&&path==='/api/v1/admin/procurement/approval-policy'){
+  requireRole(auth,'admin');const b=await bodyJson(req);
+  if(typeof b.enabled!=='boolean'||!Number.isSafeInteger(b.thresholdMinor)||b.thresholdMinor<=0)fail(422,'PROCUREMENT_APPROVAL_POLICY_INVALID','Provide an enabled flag and a positive integer approval threshold in minor currency units.');
+  const p=await transaction(async c=>{const q=await c.query('INSERT INTO procurement_approval_policies(tenant_id,enabled,threshold_minor,updated_by,updated_at) VALUES($1,$2,$3,$4,now()) ON CONFLICT(tenant_id) DO UPDATE SET enabled=EXCLUDED.enabled,threshold_minor=EXCLUDED.threshold_minor,updated_by=EXCLUDED.updated_by,updated_at=now() RETURNING enabled,threshold_minor,updated_at',[auth.tenantId,b.enabled,b.thresholdMinor,auth.userId]);await audit(c,auth,cid,'procurement.approval_policy_updated','procurement_approval_policy',auth.tenantId,{enabled:b.enabled,thresholdMinor:String(b.thresholdMinor)});return q.rows[0];});
+  return send(res,{enabled:p.enabled,thresholdMinor:String(p.threshold_minor),updatedAt:p.updated_at},cid),true;
+ }
+ const poApproval=path.match(/^\\/api\\/v1\\/admin\\/procurement\\/orders\\/([0-9a-f-]+)\\/approval$/i);
+ if(method==='POST'&&poApproval){
+  requireRole(auth,'admin');if(!uuid.test(poApproval[1]))fail(404,'PROCUREMENT_ORDER_NOT_FOUND','Purchase order was not found.');
+  const b=await bodyJson(req);if(!['approve','reject'].includes(b.decision)||typeof b.reason!=='string'||b.reason.trim().length<3||b.reason.trim().length>500)fail(422,'PROCUREMENT_APPROVAL_INVALID','Choose approve or reject and provide a reason (3–500 characters).');
+  const p=await transaction(async c=>{
+   const q=await c.query('SELECT * FROM procurement_orders WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[poApproval[1],auth.tenantId]);
+   if(!q.rowCount)fail(404,'PROCUREMENT_ORDER_NOT_FOUND','Purchase order was not found.');
+   if(q.rows[0].status!=='PENDING_APPROVAL')fail(409,'PROCUREMENT_ORDER_STATE_CONFLICT','Only purchase orders awaiting approval can be reviewed.');
+   if(q.rows[0].created_by===auth.userId)fail(403,'MAKER_CHECKER_REQUIRED','The purchase-order creator cannot approve or reject their own order.');
+   const next=b.decision==='approve'?'ISSUED':'REJECTED';
+   if(b.decision==='reject'){
+    const items=await c.query('SELECT listing_id,quantity_ordered FROM procurement_order_items WHERE procurement_order_id=$1 AND tenant_id=$2',[poApproval[1],auth.tenantId]);
+    for(const item of items.rows)await c.query('UPDATE farmer_listings SET allocated_quantity=GREATEST(0,allocated_quantity-$1) WHERE id=$2 AND tenant_id=$3',[item.quantity_ordered,item.listing_id,auth.tenantId]);
+   }
+   const u=await c.query('UPDATE procurement_orders SET status=$1,response_note=$2,responded_at=now(),updated_at=now() WHERE id=$3 AND tenant_id=$4 RETURNING *,expected_delivery_date::text AS expected_delivery_date',[next,b.reason.trim(),poApproval[1],auth.tenantId]);
+   await audit(c,auth,cid,'procurement_order.'+b.decision,'procurement_order',poApproval[1],{reason:b.reason.trim(),makerId:q.rows[0].created_by});
+   return u.rows[0];
+  });
+  return send(res,poShape(p),cid),true;
+ }
  if(method==='POST'&&path==='/api/v1/admin/procurement/orders'){
   requireRole(auth,'admin');const b=await bodyJson(req);const quantity=qtyMilli(b.quantity);if(typeof b.poNumber!=='string'||b.poNumber.trim().length<3||b.poNumber.trim().length>60||!uuid.test(b.farmerId)||!uuid.test(b.listingId)||quantity===null||quantity<=0n||!Number.isSafeInteger(b.unitPriceMinor)||b.unitPriceMinor<0||!validDate(b.expectedDeliveryDate))fail(422,'PROCUREMENT_ORDER_VALIDATION','Provide a PO number, approved farmer listing, positive quantity, unit price and delivery date.');
   const r=await transaction(async c=>{
@@ -29,11 +60,14 @@ export async function handleFarmerProcurementRoutes(ctx){
    if(listing.rows[0].verification_status!=='APPROVED')fail(409,'FARMER_NOT_VERIFIED','The farmer profile must be approved before procurement.');
    const available=qtyMilli(listing.rows[0].available_quantity)-qtyMilli(listing.rows[0].allocated_quantity??0);if(quantity>available)fail(409,'INSUFFICIENT_LISTING_QUANTITY','The requested quantity exceeds the unallocated farmer availability.');
    const total=(BigInt(b.unitPriceMinor)*quantity+500n)/1000n;
-   const po=await c.query("INSERT INTO procurement_orders(tenant_id,po_number,farmer_id,status,expected_delivery_date,created_by) VALUES($1,$2,$3,'ISSUED',$4,$5) ON CONFLICT(tenant_id,po_number) DO NOTHING RETURNING *",[auth.tenantId,b.poNumber.trim(),b.farmerId,b.expectedDeliveryDate,auth.userId]);
+   const policy=await c.query('SELECT enabled,threshold_minor FROM procurement_approval_policies WHERE tenant_id=$1',[auth.tenantId]);
+   const approvalRequired=Boolean(policy.rows[0]?.enabled)&&total>=BigInt(policy.rows[0].threshold_minor);
+   const initialStatus=approvalRequired?'PENDING_APPROVAL':'ISSUED';
+   const po=await c.query("INSERT INTO procurement_orders(tenant_id,po_number,farmer_id,status,expected_delivery_date,created_by) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(tenant_id,po_number) DO NOTHING RETURNING *",[auth.tenantId,b.poNumber.trim(),b.farmerId,initialStatus,b.expectedDeliveryDate,auth.userId]);
    if(!po.rowCount)fail(409,'PROCUREMENT_PO_NUMBER_CONFLICT','A purchase order with this number already exists for this tenant.');
    const item=await c.query('INSERT INTO procurement_order_items(tenant_id,procurement_order_id,listing_id,product_id,quantity_ordered,unit_code,unit_price_minor,line_total_minor) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',[auth.tenantId,po.rows[0].id,b.listingId,listing.rows[0].product_id,Number(quantity)/1000,listing.rows[0].unit_code,b.unitPriceMinor,total.toString()]);
    await c.query('UPDATE farmer_listings SET allocated_quantity=allocated_quantity+$1 WHERE id=$2 AND tenant_id=$3',[Number(quantity)/1000,b.listingId,auth.tenantId]);
-   await audit(c,auth,cid,'procurement_order.issued','procurement_order',po.rows[0].id,{poNumber:b.poNumber.trim(),listingId:b.listingId,quantity:String(quantity),totalMinor:total.toString()});
+   await audit(c,auth,cid,approvalRequired?'procurement_order.submitted_for_approval':'procurement_order.issued','procurement_order',po.rows[0].id,{poNumber:b.poNumber.trim(),listingId:b.listingId,quantity:String(quantity),totalMinor:total.toString(),approvalRequired});
    return {...po.rows[0],items:[{id:item.rows[0].id,productId:item.rows[0].product_id,quantityOrdered:String(item.rows[0].quantity_ordered),unitCode:item.rows[0].unit_code,unitPriceMinor:String(item.rows[0].unit_price_minor),lineTotalMinor:String(item.rows[0].line_total_minor)}]};
   });return send(res,poShape(r),cid),true;
  }
