@@ -72,10 +72,10 @@ test('shared API feedback classifies access, validation, throttling, service and
 test('RFQ admin and farmer pages expose creation, comparison, submission and award feedback', () => {
   const admin = readFileSync(new URL('admin-procurement.js', publicDir), 'utf8');
   const farmer = readFileSync(new URL('farmer-workspace.js', publicDir), 'utf8');
-  for (const marker of ['/admin/procurement/rfqs', 'Award & create PO', 'KiraniUiFeedback.requestText']) {
+  for (const marker of ['/admin/procurement/rfqs', 'Award & create PO', 'data-rfq-cancel', 'KiraniUiFeedback.requestText']) {
     assert.ok(admin.includes(marker), 'admin RFQ workflow must include ' + marker);
   }
-  for (const marker of ['/farmers/me/procurement/rfqs', '/quotes', 'Farmer quotation submitted']) {
+  for (const marker of ['/farmers/me/procurement/rfqs', '/quotes', '/withdraw', 'Withdraw quotation', 'Farmer quotation submitted']) {
     assert.ok(farmer.includes(marker), 'farmer RFQ workflow must include ' + marker);
   }
 });
