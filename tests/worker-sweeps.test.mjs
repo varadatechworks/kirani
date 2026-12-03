@@ -122,3 +122,44 @@ test('notification email worker rolls back when claiming due messages fails', as
   assert.ok(fixture.state.queries.some(x => x.sql.includes('pg_advisory_unlock')));
   assert.equal(fixture.state.released, true);
 });
+
+test('notification email worker treats malformed provider JSON and missing message IDs as retryable failures', async () => {
+  const fixture = notificationPool({ jobs: [
+    { id: 'mail-json', recipient_email: 'json@example.test', subject: 'JSON failure', body_text: 'Malformed response', attempts: 1 },
+    { id: 'mail-id', recipient_email: 'id@example.test', subject: 'Missing ID', body_text: 'No provider ID', attempts: 2 }
+  ] });
+  let calls = 0;
+  const result = await runNotificationEmailSweep(fixture.pool, {
+    apiKey: 'key',
+    from: 'no-reply@example.test',
+    fetchImpl: async () => {
+      calls += 1;
+      return calls === 1
+        ? { ok: true, status: 200, json: async () => { throw new Error('invalid JSON'); } }
+        : { ok: true, status: 200, json: async () => ({}) };
+    }
+  });
+  assert.deepEqual(result, { sent: 0, failed: 2, skipped: false, claimed: 2 });
+  const retries = fixture.state.queries.filter(x => x.sql.includes('UPDATE notification_email_outbox SET status=$1'));
+  assert.equal(retries.length, 2);
+  assert.equal(retries[0].params[0], 'PENDING');
+  assert.equal(retries[1].params[0], 'PENDING');
+  assert.equal(fixture.state.released, true);
+});
+
+test('notification email worker skips a non-callable transport and safely completes an empty queue', async () => {
+  assert.deepEqual(
+    await runNotificationEmailSweep(notificationPool().pool, { apiKey: 'key', from: 'no-reply@example.test', fetchImpl: null }),
+    { sent: 0, failed: 0, skipped: true }
+  );
+  const fixture = notificationPool({ jobs: [] });
+  let calls = 0;
+  const result = await runNotificationEmailSweep(fixture.pool, {
+    apiKey: 'key',
+    from: 'no-reply@example.test',
+    fetchImpl: async () => { calls += 1; return { ok: true, status: 200, json: async () => ({ id: 'unused' }) }; }
+  });
+  assert.deepEqual(result, { sent: 0, failed: 0, skipped: false, claimed: 0 });
+  assert.equal(calls, 0);
+  assert.equal(fixture.state.released, true);
+});
