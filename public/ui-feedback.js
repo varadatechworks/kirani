@@ -19,7 +19,7 @@
     if (status >= 500) return { state: 'service', label: 'Service issue' };
     const message = String(error?.message || '').toLowerCase();
     if (/fetch|network|connection|offline|load failed/.test(message)) return { state: 'connection', label: 'Connection issue' };
-    if (/sign in|token|permission|access/.test(message)) return { state: 'access', label: 'Access issue' };
+    if (/sign in|token|access/.test(message)) return { state: 'access', label: 'Access issue' };
     return { state: 'action', label: 'Action needs attention' };
   }
   function markStatus(node) {
