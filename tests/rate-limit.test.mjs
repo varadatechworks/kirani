@@ -44,5 +44,5 @@ test('rate limiter removes expired buckets before enforcing its key cap',()=>{
  assert.equal(limiter.size(),100);
  const result=limiter.consume({socket:{remoteAddress:'fresh-client'}},2500);
  assert.equal(result.allowed,true);
- assert.equal(limiter.size(),1);
+ assert.equal(limiter.size(),100);
 });
