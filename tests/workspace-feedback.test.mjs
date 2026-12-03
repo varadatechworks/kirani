@@ -38,3 +38,40 @@ test('native mobile workspace has busy, success and error feedback states', () =
   assert.ok(app.includes('{!!notice && <Message>'));
   assert.ok(app.includes('{!!error && <Message error>'));
 });
+
+
+test('workspace status targets are discoverable as live regions after dynamic rendering', () => {
+  const feedback = readFileSync(new URL('../public/ui-feedback.js', import.meta.url), 'utf8');
+  const expectedTargets = [
+    '#kcPreview', '#kfStatus', '#dwGpsStatus', '#pkFeedback',
+    '#pwStatus', '.kc-empty', '.kf-empty', '.ap-empty', '.dw-empty'
+  ];
+  for (const target of expectedTargets) {
+    assert.ok(feedback.includes(target), 'shared live-region observer must cover ' + target);
+  }
+  assert.ok(feedback.includes("node.setAttribute('role', 'status')"));
+  assert.ok(feedback.includes("node.setAttribute('aria-live', 'polite')"));
+  assert.ok(feedback.includes("node.setAttribute('aria-atomic', 'true')"));
+  assert.ok(feedback.includes('new MutationObserver'), 'newly inserted status nodes must also be announced');
+});
+
+test('all web workspaces avoid blocking native browser prompts', () => {
+  for (const file of workspaces.map(([name]) => name)) {
+    const source = readFileSync(new URL(file, publicDir), 'utf8');
+    assert.doesNotMatch(source, /(?:window\\s*\\.\\s*)?(?:alert|confirm|prompt)\\s*\\(/, file + ': use the accessible Kirani dialog instead');
+  }
+});
+
+test('shared API feedback classifies access, validation, throttling, service and connection errors', async () => {
+  const { Script, createContext } = await import('node:vm');
+  const source = readFileSync(new URL('../public/ui-feedback.js', import.meta.url), 'utf8');
+  const sandbox = {};
+  createContext(sandbox);
+  new Script(source).runInContext(sandbox);
+  const classify = sandbox.KiraniUiFeedback.classifyApiError;
+  assert.deepEqual({ ...classify({ status: 401 }) }, { state: 'access', label: 'Access issue' });
+  assert.deepEqual({ ...classify({ status: 409 }) }, { state: 'action', label: 'Action needs attention' });
+  assert.deepEqual({ ...classify({ status: 429 }) }, { state: 'throttled', label: 'Too many requests' });
+  assert.deepEqual({ ...classify({ status: 503 }) }, { state: 'service', label: 'Service issue' });
+  assert.deepEqual({ ...classify({ message: 'Network connection failed' }) }, { state: 'connection', label: 'Connection issue' });
+});
