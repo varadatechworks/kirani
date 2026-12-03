@@ -185,6 +185,11 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(allocationAfterCancel,allocationBeforeCancel);
   const po=await call('admin','/admin/procurement/orders',{method:'POST',body:JSON.stringify({poNumber:'PO-CI-'+randomUUID(),farmerId:userIds.farmer,listingId:listing.data.id,quantity:10,unitPriceMinor:7000,expectedDeliveryDate})});
   assert.equal(po.status,200);assert.equal(po.data.status,'ISSUED');assert.equal(po.data.items.length,1);
+  const allocationAfterIssue=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[listing.data.id])).rows[0].q;
+  const duplicatePo=await call('admin','/admin/procurement/orders',{method:'POST',body:JSON.stringify({poNumber:po.data.poNumber,farmerId:userIds.farmer,listingId:listing.data.id,quantity:1,unitPriceMinor:7000,expectedDeliveryDate})});
+  assert.equal(duplicatePo.status,409);assert.equal(duplicatePo.error.code,'PROCUREMENT_PO_NUMBER_CONFLICT');
+  const allocationAfterDuplicate=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[listing.data.id])).rows[0].q;
+  assert.equal(allocationAfterDuplicate,allocationAfterIssue);
   const revisedDeliveryDate=new Date(expectedDeliveryDate+'T00:00:00Z');revisedDeliveryDate.setUTCDate(revisedDeliveryDate.getUTCDate()+1);const revisedDate=revisedDeliveryDate.toISOString().slice(0,10);
   const crossTenantReschedule=await call('otherAdmin','/admin/procurement/orders/'+po.data.id+'/delivery-date',{method:'POST',body:JSON.stringify({expectedDeliveryDate:revisedDate})});
   assert.equal(crossTenantReschedule.status,404);assert.equal(crossTenantReschedule.error.code,'PROCUREMENT_ORDER_NOT_FOUND');
