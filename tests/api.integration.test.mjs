@@ -185,6 +185,8 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(allocationAfterCancel,allocationBeforeCancel);
   const po=await call('admin','/admin/procurement/orders',{method:'POST',body:JSON.stringify({poNumber:'PO-CI-'+randomUUID(),farmerId:userIds.farmer,listingId:listing.data.id,quantity:10,unitPriceMinor:7000,expectedDeliveryDate})});
   assert.equal(po.status,200);assert.equal(po.data.status,'ISSUED');assert.equal(po.data.items.length,1);
+  const amendedPo=await call('admin','/admin/procurement/orders/'+po.data.id+'/amend',{method:'POST',body:JSON.stringify({quantity:9,unitPriceMinor:7200,reason:'Farmer confirmed revised harvest quantity and rate'})});
+  assert.equal(amendedPo.status,200);assert.equal(amendedPo.data.items[0].quantityOrdered,'9.000');assert.equal(amendedPo.data.items[0].unitPriceMinor,'7200');assert.equal(amendedPo.data.items[0].lineTotalMinor,'64800');
   const allocationAfterIssue=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[listing.data.id])).rows[0].q;
   const duplicatePo=await call('admin','/admin/procurement/orders',{method:'POST',body:JSON.stringify({poNumber:po.data.poNumber,farmerId:userIds.farmer,listingId:listing.data.id,quantity:1,unitPriceMinor:7000,expectedDeliveryDate})});
   assert.equal(duplicatePo.status,409);assert.equal(duplicatePo.error.code,'PROCUREMENT_PO_NUMBER_CONFLICT');
@@ -204,9 +206,11 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const invalidAcceptedQuantity=await call('farmer','/farmers/me/procurement-orders/'+po.data.id+'/response',{method:'POST',body:JSON.stringify({decision:'accept',acceptedQuantity:11,reason:'Over-acceptance must be rejected'})});
   assert.equal(invalidAcceptedQuantity.status,422);assert.equal(invalidAcceptedQuantity.error.code,'ACCEPTED_QUANTITY_INVALID');
   const allocationAfterInvalidAcceptance=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[listing.data.id])).rows[0].q;
-  assert.equal(allocationAfterInvalidAcceptance,'10.000');
+  assert.equal(allocationAfterInvalidAcceptance,'9.000');
   const poResponse=await call('farmer','/farmers/me/procurement-orders/'+po.data.id+'/response',{method:'POST',body:JSON.stringify({decision:'accept',acceptedQuantity:8,reason:'Accepting available harvest quantity'})});
   assert.equal(poResponse.status,200);assert.equal(poResponse.data.status,'ACCEPTED');
+  const amendAfterAcceptance=await call('admin','/admin/procurement/orders/'+po.data.id+'/amend',{method:'POST',body:JSON.stringify({quantity:8,unitPriceMinor:7200,reason:'Must not amend after farmer acceptance'})});
+  assert.equal(amendAfterAcceptance.status,409);assert.equal(amendAfterAcceptance.error.code,'PROCUREMENT_ORDER_STATE_CONFLICT');
   const allocated=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[listing.data.id])).rows[0].q;
   assert.equal(allocated,'8.000');
   const invalidReceiptDate=await call('admin','/admin/procurement/orders/'+po.data.id+'/receipts',{method:'POST',body:JSON.stringify({receiptNumber:'GRN-DATE-'+randomUUID(),items:[{procurementOrderItemId:po.data.items[0].id,quantityReceived:1,quantityQualityAccepted:1,quantityRejected:0,lotCode:'LOT-DATE',expiresOn:'2099-02-30'}]})});
