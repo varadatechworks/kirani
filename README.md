@@ -59,7 +59,8 @@ All authenticated API routes are under `/api/v1`. Send `Authorization: Bearer <a
 ## Verification
 
 - `npm run migrate` applies versioned SQL migrations and verifies checksums.
-- `npm run check` runs JavaScript syntax checks and the unit/PostgreSQL integration test suite.
+- `npm run check` runs JavaScript syntax checks, the unit/PostgreSQL integration test suite and Node.js test-runner coverage reporting (`--experimental-test-coverage`) in the same test pass.
+- Coverage is currently reported for JavaScript loaded by the test suite; it is not yet an enforced percentage gate and does not measure browser interactions or native mobile UI.
 - CI uses a disposable PostgreSQL service. It does not run production provider calls or UAT.
 - Current completion estimates and remaining gates are tracked in [docs/09-MODULE-COMPLETION-GATES.md](docs/09-MODULE-COMPLETION-GATES.md).
 
