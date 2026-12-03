@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { runInventoryExpirySweep } from '../src/workers/maintenance.mjs';
+import { runNotificationEmailSweep } from '../src/workers/notifications.mjs';
+
+function maintenancePool({ locked = true, reservations = [], items = [], lotFound = true, failOn = '' } = {}) {
+  const state = { queries: [], released: false };
+  const client = {
+    async query(sql) {
+      state.queries.push(sql);
+      if (sql.includes('pg_try_advisory_lock')) return { rows: [{ locked }] };
+      if (sql.includes('SELECT * FROM inventory_reservations')) return { rows: reservations, rowCount: reservations.length };
+      if (sql.includes('SELECT * FROM inventory_reservation_items')) return { rows: items, rowCount: items.length };
+      if (sql.includes('UPDATE inventory_lots')) return { rows: lotFound ? [{ location_id: 'location-1' }] : [], rowCount: lotFound ? 1 : 0 };
+      if (failOn && sql.includes(failOn)) throw new Error('maintenance query failed');
+      return { rows: [], rowCount: 1 };
+    },
+    release() { state.released = true; }
+  };
+  return { pool: { connect: async () => client }, state };
+}
+
+function notificationPool({ locked = true, jobs = [], failOn = '' } = {}) {
+  const state = { queries: [], released: false };
+  const client = {
+    async query(sql, params = []) {
+      state.queries.push({ sql, params });
+      if (sql.includes('pg_try_advisory_lock')) return { rows: [{ locked }] };
+      if (sql.includes('WITH due AS')) {
+        if (failOn === 'claim') throw new Error('claim failed');
+        return { rows: jobs, rowCount: jobs.length };
+      }
+      if (failOn && sql.includes(failOn)) throw new Error('notification query failed');
+      return { rows: [], rowCount: 1 };
+    },
+    release() { state.released = true; }
+  };
+  return { pool: { connect: async () => client }, state };
+}
+
+test('inventory expiry worker skips missing pool and another active worker lock', async () => {
+  assert.deepEqual(await runInventoryExpirySweep(null), { expiredReservations: 0, skipped: true });
+  const locked = maintenancePool({ locked: false });
+  assert.deepEqual(await runInventoryExpirySweep(locked.pool), { expiredReservations: 0, skipped: true });
+  assert.equal(locked.state.released, true);
+});
+
+test('inventory expiry worker releases expired reservations and unlocks the sweep', async () => {
+  const fixture = maintenancePool({
+    reservations: [{ id: 'reservation-1', tenant_id: 'tenant-1' }],
+    items: [{ lot_id: 'lot-1', product_id: 'product-1', quantity: '1.250' }]
+  });
+  assert.deepEqual(await runInventoryExpirySweep(fixture.pool), { expiredReservations: 1, skipped: false });
+  assert.ok(fixture.state.queries.some(sql => sql.includes("INSERT INTO inventory_ledger") && sql.includes("'RELEASE'")));
+  assert.ok(fixture.state.queries.some(sql => sql.includes("UPDATE inventory_reservations SET status='RELEASED'")));
+  assert.ok(fixture.state.queries.some(sql => sql.includes('pg_advisory_unlock')));
+  assert.equal(fixture.state.released, true);
+});
+
+test('inventory expiry worker rolls back inconsistent reserved stock', async () => {
+  const fixture = maintenancePool({
+    reservations: [{ id: 'reservation-2', tenant_id: 'tenant-1' }],
+    items: [{ lot_id: 'missing-lot', product_id: 'product-1', quantity: '2.000' }],
+    lotFound: false
+  });
+  await assert.rejects(() => runInventoryExpirySweep(fixture.pool), /inconsistent reserved stock balance/);
+  assert.ok(fixture.state.queries.includes('ROLLBACK'));
+  assert.ok(fixture.state.queries.some(sql => sql.includes('pg_advisory_unlock')));
+  assert.equal(fixture.state.released, true);
+});
+
+test('notification email worker skips missing configuration and another active worker lock', async () => {
+  assert.deepEqual(await runNotificationEmailSweep(null, { apiKey: 'key', from: 'no-reply@example.test' }), { sent: 0, failed: 0, skipped: true });
+  const noConfig = notificationPool();
+  assert.deepEqual(await runNotificationEmailSweep(noConfig.pool, { apiKey: '', from: 'no-reply@example.test' }), { sent: 0, failed: 0, skipped: true });
+  const locked = notificationPool({ locked: false });
+  assert.deepEqual(await runNotificationEmailSweep(locked.pool, { apiKey: 'key', from: 'no-reply@example.test' }), { sent: 0, failed: 0, skipped: true });
+  assert.equal(locked.state.released, true);
+});
+
+test('notification email worker sends claimed messages and releases its advisory lock', async () => {
+  const fixture = notificationPool({ jobs: [{ id: 'mail-1', recipient_email: 'customer@example.test', subject: 'Order update', body_text: 'Your order is confirmed', attempts: 1 }] });
+  const result = await runNotificationEmailSweep(fixture.pool, {
+    apiKey: 'resend-test-key',
+    from: 'no-reply@example.test',
+    fetchImpl: async (_url, options) => {
+      assert.equal(options.headers.authorization, 'Bearer resend-test-key');
+      assert.ok(options.body.includes('customer@example.test'));
+      return { ok: true, status: 200, json: async () => ({ id: 'provider-message-1' }) };
+    }
+  });
+  assert.deepEqual(result, { sent: 1, failed: 0, skipped: false, claimed: 1 });
+  assert.ok(fixture.state.queries.some(x => x.sql.includes("SET status='SENT'")));
+  assert.ok(fixture.state.queries.some(x => x.sql.includes('pg_advisory_unlock')));
+  assert.equal(fixture.state.released, true);
+});
+
+test('notification email worker retries transient failures and exhausts capped attempts', async () => {
+  const fixture = notificationPool({ jobs: [
+    { id: 'mail-retry', recipient_email: 'retry@example.test', subject: 'Retry', body_text: 'Retry me', attempts: 1 },
+    { id: 'mail-exhausted', recipient_email: 'failed@example.test', subject: 'Failed', body_text: 'Do not retry', attempts: 5 }
+  ] });
+  const result = await runNotificationEmailSweep(fixture.pool, {
+    apiKey: 'key', from: 'no-reply@example.test',
+    fetchImpl: async () => ({ ok: false, status: 503, json: async () => ({}) })
+  });
+  assert.deepEqual(result, { sent: 0, failed: 2, skipped: false, claimed: 2 });
+  const retry = fixture.state.queries.find(x => x.sql.includes('UPDATE notification_email_outbox SET status=$1'));
+  assert.equal(retry.params[0], 'PENDING');
+  assert.equal(retry.params[1], 30);
+  const exhausted = fixture.state.queries.filter(x => x.sql.includes('UPDATE notification_email_outbox SET status=$1'))[1];
+  assert.equal(exhausted.params[0], 'FAILED');
+  assert.equal(exhausted.params[1], 3600);
+});
+
+test('notification email worker rolls back when claiming due messages fails', async () => {
+  const fixture = notificationPool({ failOn: 'claim' });
+  await assert.rejects(() => runNotificationEmailSweep(fixture.pool, {
+    apiKey: 'key', from: 'no-reply@example.test', fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ id: 'x' }) })
+  }), /claim failed/);
+  assert.ok(fixture.state.queries.some(x => x.sql === 'ROLLBACK'));
+  assert.ok(fixture.state.queries.some(x => x.sql.includes('pg_advisory_unlock')));
+  assert.equal(fixture.state.released, true);
+});
