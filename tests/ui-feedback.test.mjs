@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../public/ui-feedback.js';
+
+const classify = globalThis.KiraniUiFeedback?.classifyApiError;
+
+test('UI feedback classifies authentication and authorization failures', () => {
+  assert.deepEqual(classify({ status: 401 }), { state: 'access', label: 'Access issue' });
+  assert.deepEqual(classify({ status: 403 }), { state: 'access', label: 'Access issue' });
+});
+
+test('UI feedback classifies validation and conflict responses as actionable', () => {
+  for (const status of [400, 409, 422]) {
+    assert.deepEqual(classify({ status }), { state: 'action', label: 'Action needs attention' });
+  }
+});
+
+test('UI feedback identifies throttling and server failures', () => {
+  assert.deepEqual(classify({ status: 429 }), { state: 'throttled', label: 'Too many requests' });
+  assert.deepEqual(classify({ status: 503 }), { state: 'service', label: 'Service issue' });
+});
+
+test('UI feedback treats missing status as a connectivity failure', () => {
+  assert.deepEqual(classify(new TypeError('Failed to fetch')), { state: 'connection', label: 'Connection issue' });
+});
