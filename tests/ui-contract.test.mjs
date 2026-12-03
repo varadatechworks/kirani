@@ -101,3 +101,37 @@ test('native mobile workspace exposes accessible loading, success and error feed
   assert.ok(processing.includes('id="pwStatus" class="pw-status" role="status" aria-live="polite"'));
   assert.ok(processing.includes("pwStatus.dataset.state='error'"));
 });
+
+test('every web workspace exposes initial loading, success and actionable error feedback',()=>{
+  const contracts=[
+    ['admin-procurement.js','Loading farmer profiles','Purchase order issued to farmer'],
+    ['customer-orders.js','Loading saved addresses','Delivery address saved'],
+    ['delivery-workspace.js','Loading slots','Delivery slot created'],
+    ['farmer-workspace.js','Loading profile','Farm profile submitted for verification'],
+    ['finance-workspace.js','Loading refunds','Settlement draft created'],
+    ['packing-workspace.js','Loading packages','Package packed and inventory allocated'],
+    ['processing-workspace.js','Loading processing workspace','Processing workspace loaded.']
+  ];
+  for(const [name,loading,success] of contracts){
+    const source=readFileSync(new URL(name,publicDir),'utf8');
+    assert.ok(source.includes(loading),name+' must provide an initial loading message');
+    assert.ok(source.includes(success),name+' must provide a meaningful success message');
+    assert.ok(source.includes('showApiError('),name+' must surface API failures');
+  }
+  const trace=readFileSync(new URL('../public/trace.html',import.meta.url),'utf8');
+  assert.ok(trace.includes('Loading verified trace information'));
+  assert.ok(trace.includes('This trace link is invalid.'));
+  assert.ok(trace.includes('Trace information is unavailable.'));
+});
+
+test('workspace loading and feedback containers are covered by the shared live-status observer',()=>{
+  const helper=readFileSync(new URL('../public/ui-feedback.js',import.meta.url),'utf8');
+  assert.ok(helper.includes('[id$="Status"]'));
+  assert.ok(helper.includes('[id$="Feedback"]'));
+  assert.ok(helper.includes('.kc-empty'));
+  assert.ok(helper.includes('.kf-empty'));
+  assert.ok(helper.includes('.ap-empty'));
+  assert.ok(helper.includes('.dw-empty'));
+  assert.ok(helper.includes("node.setAttribute('aria-live', 'polite')"));
+  assert.ok(helper.includes("node.setAttribute('aria-atomic', 'true')"));
+});
