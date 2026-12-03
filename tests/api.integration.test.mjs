@@ -211,6 +211,10 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(firstReceipt.status,200);assert.equal(firstReceipt.data.purchaseOrderStatus,'PARTIALLY_RECEIVED');
   const rescheduleAfterReceipt=await call('admin','/admin/procurement/orders/'+po.data.id+'/delivery-date',{method:'POST',body:JSON.stringify({expectedDeliveryDate:revisedDate})});
   assert.equal(rescheduleAfterReceipt.status,409);assert.equal(rescheduleAfterReceipt.error.code,'PROCUREMENT_ORDER_STATE_CONFLICT');
+  const cancelAfterReceipt=await call('admin','/admin/procurement/orders/'+po.data.id+'/cancel',{method:'POST',body:JSON.stringify({reason:'Attempt to cancel after receipt'})});
+  assert.equal(cancelAfterReceipt.status,409);assert.equal(cancelAfterReceipt.error.code,'PROCUREMENT_ORDER_STATE_CONFLICT');
+  const allocatedAfterBlockedCancel=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[listing.data.id])).rows[0].q;
+  assert.equal(allocatedAfterBlockedCancel,'8.000');
   const firstReceiptReplay=await call('admin','/admin/procurement/orders/'+po.data.id+'/receipts',{method:'POST',body:JSON.stringify({receiptNumber:firstReceipt.data.receiptNumber,notes:'First partial receipt',items:[{procurementOrderItemId:po.data.items[0].id,quantityReceived:7,quantityQualityAccepted:6,quantityRejected:1,rejectionReason:'Moisture above accepted threshold',lotCode:'LOT-CI-FIRST',expiresOn:'2099-12-31',bestBefore:'2099-06-30'}]})});
   assert.equal(firstReceiptReplay.status,200);assert.equal(firstReceiptReplay.data.replayed,true);assert.equal(firstReceiptReplay.data.purchaseOrderStatus,'PARTIALLY_RECEIVED');
   const mismatchedReceiptReplay=await call('admin','/admin/procurement/orders/'+po.data.id+'/receipts',{method:'POST',body:JSON.stringify({receiptNumber:firstReceipt.data.receiptNumber,notes:'First partial receipt',items:[{procurementOrderItemId:po.data.items[0].id,quantityReceived:8,quantityQualityAccepted:7,quantityRejected:1,rejectionReason:'Moisture above accepted threshold',lotCode:'LOT-CI-REPLAY',expiresOn:'2099-12-31',bestBefore:'2099-06-30'}]})});
