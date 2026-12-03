@@ -246,7 +246,7 @@ export async function handleFarmerProcurementRoutes(ctx){
    const q=await c.query('SELECT *,expected_delivery_date::text AS expected_delivery_date FROM procurement_rfqs WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[rfqCancel[1],auth.tenantId]);
    if(!q.rowCount)fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
    if(q.rows[0].status!=='OPEN')fail(409,'PROCUREMENT_RFQ_CLOSED','Only an open RFQ can be cancelled.');
-   const u=await c.query("UPDATE procurement_rfqs SET status='CANCELLED',notes=concat_ws(E'\\n',notes,$1),updated_at=now() WHERE id=$2 AND tenant_id=$3 RETURNING *",[('Cancelled: '+b.reason.trim()),rfqCancel[1],auth.tenantId]);
+   const u=await c.query("UPDATE procurement_rfqs SET status='CANCELLED',notes=concat_ws(E'\\n',notes,$1::text),updated_at=now() WHERE id=$2 AND tenant_id=$3 RETURNING *",[('Cancelled: '+b.reason.trim()),rfqCancel[1],auth.tenantId]);
    await c.query("UPDATE procurement_rfq_quotes SET status='WITHDRAWN',updated_at=now() WHERE rfq_id=$1 AND tenant_id=$2 AND status='SUBMITTED'",[rfqCancel[1],auth.tenantId]);
    await audit(c,auth,cid,'procurement_rfq.cancelled','procurement_rfq',rfqCancel[1],{reason:b.reason.trim()});
    return u.rows[0];
