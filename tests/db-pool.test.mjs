@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+async function loadPool(env) {
+  const keys = ['DATABASE_URL', 'DATABASE_SSL', 'DATABASE_SSL_REJECT_UNAUTHORIZED', 'DB_POOL_MAX'];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  for (const key of keys) delete process.env[key];
+  for (const [key, value] of Object.entries(env)) {
+    if (value !== undefined && value !== null) process.env[key] = String(value);
+  }
+  try {
+    return await import('../src/db/pool.mjs?pool-test=' + Math.random());
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+}
+
+test('database pool remains disabled when DATABASE_URL is absent', async () => {
+  const loaded = await loadPool({});
+  assert.equal(loaded.pool, null);
+});
+
+test('database pool uses non-SSL defaults and configured connection limits', async () => {
+  const loaded = await loadPool({ DATABASE_URL: 'postgres://kirani:test@127.0.0.1:5432/kirani', DB_POOL_MAX: 3 });
+  try {
+    assert.ok(loaded.pool);
+    assert.equal(loaded.pool.options.ssl, false);
+    assert.equal(loaded.pool.options.max, 3);
+    assert.equal(loaded.pool.options.idleTimeoutMillis, 30000);
+    assert.equal(loaded.pool.options.connectionTimeoutMillis, 5000);
+  } finally {
+    await loaded.pool.end();
+  }
+});
+
+test('database SSL verification defaults to strict and can be explicitly disabled', async () => {
+  const strict = await loadPool({ DATABASE_URL: 'postgres://kirani:test@127.0.0.1:5432/kirani', DATABASE_SSL: 'true' });
+  const relaxed = await loadPool({ DATABASE_URL: 'postgres://kirani:test@127.0.0.1:5432/kirani', DATABASE_SSL: 'true', DATABASE_SSL_REJECT_UNAUTHORIZED: 'false' });
+  try {
+    assert.deepEqual(strict.pool.options.ssl, { rejectUnauthorized: true });
+    assert.deepEqual(relaxed.pool.options.ssl, { rejectUnauthorized: false });
+  } finally {
+    await Promise.all([strict.pool.end(), relaxed.pool.end()]);
+  }
+});
