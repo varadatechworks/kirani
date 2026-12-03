@@ -1,6 +1,6 @@
 (() => {
   const observedRoots = new WeakSet();
-  const statusSelector = '[id$="Status"],[id$="Feedback"],[id$="Rows"],[id$="Orders"],[id$="Assignments"],[id$="Slots"],[id$="Lines"],[id$="Preview"],[id$="List"],[id$="Plan"],[id$="Profiles"],[id$="Jobs"],[id$="Detail"],.kc-empty,.kf-empty,.ap-empty,.dw-empty';
+  const statusSelector = '[id$="Status"],[id$="Feedback"],[id$="Facilities"],[id$="Listings"],[id$="Packages"],[id$="Receipts"],[id$="Payables"],[id$="Settlements"],[id$="Rows"],[id$="Orders"],[id$="Assignments"],[id$="Slots"],[id$="Lines"],[id$="Preview"],[id$="List"],[id$="Plan"],[id$="Profiles"],[id$="Jobs"],[id$="Detail"],.kc-empty,.kf-empty,.ap-empty,.dw-empty';
   const dialogStyles = [
     'dialog.kirani-dialog{border:0;border-radius:18px;padding:0;width:min(440px,calc(100vw - 28px));max-width:440px;color:#202b25;background:#fffefa;box-shadow:0 24px 80px #10251c40}',
     'dialog.kirani-dialog::backdrop{background:#10251c80;backdrop-filter:blur(3px)}',
@@ -19,7 +19,7 @@
     if (status >= 500) return { state: 'service', label: 'Service issue' };
     const message = String(error?.message || '').toLowerCase();
     if (/fetch|network|connection|offline|load failed/.test(message)) return { state: 'connection', label: 'Connection issue' };
-    if (/sign in|token|access/.test(message)) return { state: 'access', label: 'Access issue' };
+    if (/connect.*api|sign in|token|access/.test(message)) return { state: 'access', label: 'Access issue' };
     return { state: 'action', label: 'Action needs attention' };
   }
   function markStatus(node) {
