@@ -44,7 +44,7 @@ test('workspace status targets are discoverable as live regions after dynamic re
   const feedback = readFileSync(new URL('../public/ui-feedback.js', import.meta.url), 'utf8');
   const expectedTargets = [
     '#kcPreview', '#kfStatus', '#dwGpsStatus', '#pkFeedback',
-    '#pwStatus', '.kc-empty', '.kf-empty', '.ap-empty', '.dw-empty'
+    '#pwStatus', '.kc-empty', '.kf-empty', '.kf-muted', '.ap-empty', '.dw-empty'
   ];
   for (const target of expectedTargets) {
     assert.ok(feedback.includes(target), 'shared live-region observer must cover ' + target);
