@@ -420,6 +420,21 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(transfer.status,200);assert.equal(transfer.data.status,'COMPLETED');assert.equal(transfer.data.quantity,0.5);assert.ok(transfer.data.destinationLotCode);
   const transfers=await call('admin','/admin/inventory/transfers');
   assert.equal(transfers.status,200);assert.ok(transfers.data.some(x=>x.id===transfer.data.id));
+  const invalidLocation=await call('admin','/admin/inventory/locations',{method:'POST',body:JSON.stringify({code:'!',name:'X',locationType:'INVALID'})});
+  assert.equal(invalidLocation.status,422);assert.equal(invalidLocation.error.code,'INVENTORY_LOCATION_INVALID');
+  const invalidTransfer=await call('admin','/admin/inventory/transfers',{method:'POST',body:JSON.stringify({transferNumber:'X',lotId,toLocationId:secondary.data.id,quantity:-1,reason:'bad'})});
+  assert.equal(invalidTransfer.status,422);assert.equal(invalidTransfer.error.code,'INVENTORY_TRANSFER_INVALID');
+  const transferReplay=await call('admin','/admin/inventory/transfers',{method:'POST',body:JSON.stringify({transferNumber:transfer.data.transferNumber,lotId,toLocationId:secondary.data.id,quantity:0.25,reason:'Replay same transfer number safely'})});
+  assert.equal(transferReplay.status,200);assert.equal(transferReplay.data.replayed,true);assert.equal(transferReplay.data.id,transfer.data.id);
+  const unchangedLocationTransfer=await call('admin','/admin/inventory/transfers',{method:'POST',body:JSON.stringify({transferNumber:'TRF-SAME-'+randomUUID(),lotId,toLocationId:inventoryLots.data[0].locationId,quantity:0.25,reason:'Destination cannot equal source location'})});
+  assert.equal(unchangedLocationTransfer.status,409);assert.equal(unchangedLocationTransfer.error.code,'INVENTORY_LOCATION_UNCHANGED');
+  const invalidLedgerFilter=await call('admin','/admin/inventory/ledger?lotId=not-a-uuid');
+  assert.equal(invalidLedgerFilter.status,422);assert.equal(invalidLedgerFilter.error.code,'INVENTORY_FILTER_INVALID');
+  const invalidExpiry=await call('admin','/admin/inventory/lots/'+lotId+'/expiry',{method:'POST',body:JSON.stringify({expiresOn:'2099-02-30',bestBefore:'2099-01-01'})});
+  assert.equal(invalidExpiry.status,422);assert.equal(invalidExpiry.error.code,'INVENTORY_EXPIRY_INVALID');
+  const invalidInventoryPolicy=await call('admin','/admin/inventory/products/'+product.data.id+'/policy',{method:'PUT',body:JSON.stringify({policy:'LAST_IN_FIRST_OUT'})});
+  assert.equal(invalidInventoryPolicy.status,422);assert.equal(invalidInventoryPolicy.error.code,'INVENTORY_POLICY_INVALID');
+
   const facilitiesBefore=await call('admin','/admin/processing/facilities');assert.equal(facilitiesBefore.status,200);
   const customerProcessingAccess=await call('customer','/admin/processing/facilities');assert.equal(customerProcessingAccess.status,403);
   const invalidFacility=await call('admin','/admin/processing/facilities',{method:'POST',body:JSON.stringify({code:'!',name:'X',type:'INVALID',varianceTolerance:20})});assert.equal(invalidFacility.status,422);
