@@ -187,6 +187,10 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(po.status,200);assert.equal(po.data.status,'ISSUED');assert.equal(po.data.items.length,1);
   const amendedPo=await call('admin','/admin/procurement/orders/'+po.data.id+'/amend',{method:'POST',body:JSON.stringify({quantity:9,unitPriceMinor:7200,reason:'Farmer confirmed revised harvest quantity and rate'})});
   assert.equal(amendedPo.status,200);assert.equal(amendedPo.data.items[0].quantityOrdered,'9.000');assert.equal(amendedPo.data.items[0].unitPriceMinor,'7200');assert.equal(amendedPo.data.items[0].lineTotalMinor,'64800');
+  const overAllocatedAmendment=await call('admin','/admin/procurement/orders/'+po.data.id+'/amend',{method:'POST',body:JSON.stringify({quantity:100000,unitPriceMinor:7200,reason:'Must not exceed approved farmer availability'})});
+  assert.equal(overAllocatedAmendment.status,409);assert.equal(overAllocatedAmendment.error.code,'INSUFFICIENT_LISTING_QUANTITY');
+  const invalidAmendmentReason=await call('admin','/admin/procurement/orders/'+po.data.id+'/amend',{method:'POST',body:JSON.stringify({quantity:9,unitPriceMinor:7200,reason:'  '})});
+  assert.equal(invalidAmendmentReason.status,422);assert.equal(invalidAmendmentReason.error.code,'PROCUREMENT_AMENDMENT_INVALID');
   const allocationAfterIssue=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[listing.data.id])).rows[0].q;
   const duplicatePo=await call('admin','/admin/procurement/orders',{method:'POST',body:JSON.stringify({poNumber:po.data.poNumber,farmerId:userIds.farmer,listingId:listing.data.id,quantity:1,unitPriceMinor:7000,expectedDeliveryDate})});
   assert.equal(duplicatePo.status,409);assert.equal(duplicatePo.error.code,'PROCUREMENT_PO_NUMBER_CONFLICT');
