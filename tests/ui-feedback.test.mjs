@@ -23,3 +23,19 @@ test('UI feedback identifies throttling and server failures', () => {
 test('UI feedback treats missing status as a connectivity failure', () => {
   assert.deepEqual(classify(new TypeError('Failed to fetch')), { state: 'connection', label: 'Connection issue' });
 });
+
+test('dynamic workspace status regions are announced accessibly', () => {
+  const attributes = {};
+  const element = {
+    nodeType: 1,
+    matches: () => true,
+    setAttribute: (name, value) => { attributes[name] = value; },
+    querySelectorAll: () => []
+  };
+  globalThis.KiraniUiFeedback.markStatus(element);
+  assert.deepEqual(attributes, {
+    role: 'status',
+    'aria-live': 'polite',
+    'aria-atomic': 'true'
+  });
+});
