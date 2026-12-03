@@ -50,34 +50,49 @@
   function escapeAttribute(value) {
     return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
-  function openDialog({ title, description = '', label = '', placeholder = '', defaultValue = '', inputType = 'text', minLength = 0, confirmLabel = 'Continue', cancelLabel = 'Cancel', danger = false, withInput = true }) {
+  function openDialog({ title, description = '', label = '', placeholder = '', defaultValue = '', inputType = 'text', minLength = 0, confirmLabel = 'Continue', cancelLabel = 'Cancel', danger = false, withInput = true, fields = null }) {
     if (typeof document === 'undefined' || typeof HTMLDialogElement === 'undefined') return Promise.resolve(null);
     ensureDialogStyles();
     const dialog = document.createElement('dialog');
     dialog.className = 'kirani-dialog';
-    const field = withInput
-      ? '<label class="kd-label">' + escapeAttribute(label) + '<input class="kd-input" name="value" type="' + escapeAttribute(inputType) + '" placeholder="' + escapeAttribute(placeholder) + '" value="' + escapeAttribute(defaultValue) + '" ' + (minLength ? 'minlength="' + minLength + '"' : '') + ' required></label>'
-      : '';
-    dialog.innerHTML = '<form method="dialog" class="kd-body"><div class="kd-eyebrow">Kirani confirmation</div><h2 class="kd-title">' + escapeAttribute(title) + '</h2>' + (description ? '<p class="kd-description">' + escapeAttribute(description) + '</p>' : '') + field + '<div class="kd-actions"><button class="kd-button" type="button" data-cancel>' + escapeAttribute(cancelLabel) + '</button><button class="kd-button ' + (danger ? 'danger' : 'primary') + '" type="submit" value="confirm">' + escapeAttribute(confirmLabel) + '</button></div></form>';
+    const fieldMarkup = Array.isArray(fields)
+      ? fields.map(field => '<label class="kd-label">' + escapeAttribute(field.label) + '<input class="kd-input" name="' + escapeAttribute(field.name) + '" type="' + escapeAttribute(field.type || 'text') + '" placeholder="' + escapeAttribute(field.placeholder || '') + '" value="' + escapeAttribute(field.defaultValue || '') + '" ' + (field.minLength ? 'minlength="' + Number(field.minLength) + '"' : '') + (field.min !== undefined ? ' min="' + escapeAttribute(field.min) + '"' : '') + (field.max !== undefined ? ' max="' + escapeAttribute(field.max) + '"' : '') + (field.step !== undefined ? ' step="' + escapeAttribute(field.step) + '"' : '') + (field.required === false ? '' : ' required') + '></label>').join('')
+      : withInput
+        ? '<label class="kd-label">' + escapeAttribute(label) + '<input class="kd-input" name="value" type="' + escapeAttribute(inputType) + '" placeholder="' + escapeAttribute(placeholder) + '" value="' + escapeAttribute(defaultValue) + '" ' + (minLength ? 'minlength="' + minLength + '"' : '') + ' required></label>'
+        : '';
+    dialog.innerHTML = '<form method="dialog" class="kd-body"><div class="kd-eyebrow">Kirani confirmation</div><h2 class="kd-title">' + escapeAttribute(title) + '</h2>' + (description ? '<p class="kd-description">' + escapeAttribute(description) + '</p>' : '') + fieldMarkup + '<div class="kd-actions"><button class="kd-button" type="button" data-cancel>' + escapeAttribute(cancelLabel) + '</button><button class="kd-button ' + (danger ? 'danger' : 'primary') + '" type="submit" value="confirm">' + escapeAttribute(confirmLabel) + '</button></div></form>';
     const form = dialog.querySelector('form');
-    const input = dialog.querySelector('input');
+    const inputs = [...dialog.querySelectorAll('input')];
     let settled = false;
     return new Promise(resolve => {
       const finish = value => { if (settled) return; settled = true; dialog.close(); dialog.remove(); resolve(value); };
       form.addEventListener('submit', event => {
         event.preventDefault();
-        if (input && !input.reportValidity()) return;
-        finish(withInput ? input.value.trim() : true);
+        for (const input of inputs) {
+          const config = Array.isArray(fields) ? fields.find(field => field.name === input.name) : null;
+          if (!input.reportValidity()) return;
+          if (config?.minLength && input.value.trim().length < config.minLength) {
+            input.setCustomValidity('Enter at least ' + config.minLength + ' non-space characters.');
+            input.reportValidity();
+            input.setCustomValidity('');
+            return;
+          }
+        }
+        const value = Array.isArray(fields)
+          ? Object.fromEntries(inputs.map(input => [input.name, input.value.trim()]))
+          : withInput ? inputs[0]?.value.trim() ?? '' : true;
+        finish(value);
       });
       dialog.querySelector('[data-cancel]').addEventListener('click', () => finish(null));
       dialog.addEventListener('cancel', event => { event.preventDefault(); finish(null); }, { once: true });
       document.body.append(dialog);
       dialog.showModal();
-      input?.focus();
+      inputs[0]?.focus();
     });
   }
   function requestText(options) { return openDialog({ ...options, withInput: true }); }
   function confirmAction(options) { return openDialog({ ...options, withInput: false }); }
+  function requestFields(options) { return openDialog({ ...options, fields: options.fields || [], withInput: true }); }
   if (typeof document !== 'undefined' && document.body) observe(document.body);
-  globalThis.KiraniUiFeedback = Object.freeze({ classifyApiError, markStatus, observe, requestText, confirmAction });
+  globalThis.KiraniUiFeedback = Object.freeze({ classifyApiError, markStatus, observe, requestText, confirmAction, requestFields });
 })();
