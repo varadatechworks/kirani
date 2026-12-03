@@ -6,6 +6,8 @@ import { roundBasisPoints, calculateQuote } from '../src/shared/skeleton/billing
 import { USER_STATUSES, assertActiveUser, transitionUser, publicProfile } from '../src/shared/skeleton/identity.mjs';
 import { createBasketVersion, validateBasketItems, assertCycleOpen } from '../src/domain/baskets.mjs';
 import { LISTING_STATES, transitionListing, customerVisibleListing } from '../src/domain/listings.mjs';
+import { redact, createAuditEvent } from '../src/shared/skeleton/audit.mjs';
+import { correlationId, safeApiError } from '../src/shared/skeleton/observability.mjs';
 
 const approvalInput = () => ({ id: 'approval-1', entityType: 'listing', entityId: 'listing-1', makerId: 'maker-1', tenantId: 'tenant-1', payload: { quantity: 3 } });
 const reviewer = decision => ({ reviewerId: 'reviewer-1', reviewerTenantId: 'tenant-1', decision, note: decision === 'approve' ? '' : 'Reviewed against policy', canApprove: true, expectedVersion: 1 });
@@ -109,4 +111,49 @@ test('listing transitions enforce edges, actor reason and admin approval', () =>
   assert.equal(customerVisibleListing({ status: 'APPROVED' }), true);
   assert.equal(customerVisibleListing({ status: 'APPROVED', active: false }), false);
   assert.equal(customerVisibleListing({ status: 'DRAFT' }), false);
+});
+
+test('audit redaction bounds depth, collections and strings while preserving safe values', () => {
+  assert.equal(redact('x'.repeat(2500)).length, 2000);
+  assert.equal(redact(42), 42);
+  assert.equal(redact(null), null);
+  assert.equal(redact({ panNumber: 'ABCDE1234F', safe: 'visible' }).panNumber, '[REDACTED]');
+  assert.equal(redact({ nested: { nested: { nested: { nested: { nested: { nested: true } } } } } }).nested.nested.nested.nested.nested.nested, '[MAX_DEPTH]');
+  assert.equal(redact(Array.from({ length: 205 }, (_, i) => i)).length, 200);
+  assert.equal(Object.keys(redact(Object.fromEntries(Array.from({ length: 205 }, (_, i) => ['field' + i, i])))).length, 200);
+});
+
+test('audit event validates required fields and outcome and freezes sanitized metadata', () => {
+  const base = { id: 'event-1', tenantId: 'tenant-1', actorId: 'actor-1', action: 'order.updated', resource: 'order', correlationId: 'corr-12345' };
+  for (const key of Object.keys(base)) {
+    const missing = { ...base };
+    delete missing[key];
+    assert.throws(() => createAuditEvent(missing), /Missing audit field/);
+  }
+  assert.throws(() => createAuditEvent({ ...base, outcome: 'unknown' }), /Invalid audit outcome/);
+  const event = createAuditEvent({ ...base, metadata: { apiKey: 'secret', count: 2 } });
+  assert.equal(event.metadata.apiKey, '[REDACTED]');
+  assert.equal(event.metadata.count, 2);
+  assert.ok(Object.isFrozen(event));
+  assert.equal(createAuditEvent(base).outcome, undefined);
+});
+
+test('observability helpers preserve valid correlation IDs and map safe HTTP errors', () => {
+  assert.equal(correlationId('corr_12345'), 'corr_12345');
+  assert.match(correlationId('bad id'), /^[0-9a-f-]{36}$/i);
+  const messages = {
+    400: 'Invalid request', 401: 'Please sign in', 403: 'You do not have permission',
+    404: 'Resource not found', 409: 'Request conflicts with current state',
+    429: 'Too many requests', 500: 'Something went wrong', 503: 'Service temporarily unavailable'
+  };
+  for (const [status, message] of Object.entries(messages)) {
+    const result = safeApiError(Number(status), 'corr_12345', 'SAFE_CODE');
+    assert.equal(result.status, Number(status));
+    assert.equal(result.body.message, message);
+    assert.equal(result.body.correlationId, 'corr_12345');
+  }
+  const fallback = safeApiError(418, null);
+  assert.equal(fallback.status, 500);
+  assert.equal(fallback.body.message, 'Something went wrong');
+  assert.match(fallback.body.correlationId, /^[0-9a-f-]{36}$/i);
 });
