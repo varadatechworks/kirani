@@ -262,7 +262,8 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(oversizedQuote.status,422);assert.equal(oversizedQuote.error.code,'PROCUREMENT_QUOTE_QUANTITY_INVALID');
   const lateDeliveryQuote=await call('farmer','/farmers/me/procurement/rfqs/'+rfq.data.id+'/quotes',{method:'POST',body:JSON.stringify({listingId:listing.data.id,offeredQuantity:3,unitPriceMinor:7000,expectedDeliveryDate:'2099-12-31'})});
   assert.equal(lateDeliveryQuote.status,422);assert.equal(lateDeliveryQuote.error.code,'PROCUREMENT_QUOTE_DELIVERY_INVALID');
-  const wrongListingQuote=await call('farmer','/farmers/me/procurement/rfqs/'+rfq.data.id+'/quotes',{method:'POST',body:JSON.stringify({listingId:approvalListing?.id||randomUUID(),offeredQuantity:3,unitPriceMinor:7000,expectedDeliveryDate})});
+  const wrongListingQuote=await call('farmer','/farmers/me/procurement/rfqs/'+rfq.data.id+'/quotes',{method:'POST',body:JSON.stringify({listingId:randomUUID(),offeredQuantity:3,unitPriceMinor:7000,expectedDeliveryDate})});
+  assert.equal(wrongListingQuote.status,404);assert.equal(wrongListingQuote.error.code,'PROCUREMENT_QUOTE_LISTING_NOT_FOUND');
   const submittedQuote=await call('farmer','/farmers/me/procurement/rfqs/'+rfq.data.id+'/quotes',{method:'POST',body:JSON.stringify({listingId:listing.data.id,offeredQuantity:4,unitPriceMinor:7000,expectedDeliveryDate,validUntil:expectedDeliveryDate,notes:'Fresh harvest available'})});
   assert.equal(submittedQuote.status,200);assert.equal(submittedQuote.data.status,'SUBMITTED');
   const revisedQuote=await call('farmer','/farmers/me/procurement/rfqs/'+rfq.data.id+'/quotes',{method:'POST',body:JSON.stringify({listingId:listing.data.id,offeredQuantity:3,unitPriceMinor:6800,expectedDeliveryDate,notes:'Revised rate for confirmed quantity'})});
