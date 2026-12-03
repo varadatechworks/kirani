@@ -33,7 +33,7 @@ function webhookContext({ payload, path = '/api/v1/webhooks/razorpay', method = 
     res: {}, cid: 'webhook-test-correlation', path, method,
     rawBody: async () => raw,
     transaction: async callback => callback(client),
-    send: (_res, payloadValue) => { state.response = payloadValue; return payloadValue; },
+    send: (_res, _status, payloadValue) => { state.response = payloadValue; return payloadValue; },
     fail: (status, code, message) => { throw Object.assign(new Error(message), { status, code }); }
   };
   return { ctx, state };
