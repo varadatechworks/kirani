@@ -33,7 +33,7 @@ test('workspace API failures use the shared, accessible feedback path',()=>{
   for(const name of pageScripts.filter(x=>x!=='ui-feedback.js')){
     const source=readFileSync(new URL(name,publicDir),'utf8');
     assert.ok(source.includes('showApiError('),name+' must route API errors to shared feedback');
-    assert.doesNotMatch(source,/\\b(?:window\\.)?(?:prompt|confirm)\\s*\\(/,name+' must not use native browser dialogs');
+    assert.doesNotMatch(source,/\b(?:window\.)?(?:prompt|confirm)\s*\(/,name+' must not use native browser dialogs');
   }
   assert.match(html,/id="apiState"[^>]*role="status"[^>]*aria-live="polite"/);
 });
