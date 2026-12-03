@@ -102,6 +102,8 @@ test('accessible dialogs validate trimmed input, collect fields, confirm and can
   }
   class FakeDialog {
     handlers = {};
+    attributes = {};
+    setAttribute(name, value) { this.attributes[name] = value; }
     constructor() { this.form = new FakeForm(); this.cancelButton = new FakeButton(); this.inputs = []; }
     set innerHTML(value) {
       this.html = value;
@@ -139,6 +141,8 @@ test('accessible dialogs validate trimmed input, collect fields, confirm and can
     });
     const formDialog = dialogs.at(-1);
     assert.ok(formDialog.html.includes('&lt;Review&gt;'));
+    assert.equal(formDialog.attributes['aria-labelledby'], 'kiraniDialogTitle');
+    assert.equal(formDialog.attributes['aria-describedby'], 'kiraniDialogDescription');
     assert.equal(styles.has('kiraniDialogStyles'), true);
     formDialog.inputs[0].value = '   ';
     formDialog.inputs[1].value = '2';

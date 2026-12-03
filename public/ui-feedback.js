@@ -1,6 +1,6 @@
 (() => {
   const observedRoots = new WeakSet();
-  const statusSelector = '[id$="Status"],[id$="Feedback"],[id$="Facilities"],[id$="Listings"],[id$="Packages"],[id$="Receipts"],[id$="Payables"],[id$="Settlements"],[id$="Rows"],[id$="Orders"],[id$="Assignments"],[id$="Slots"],[id$="Lines"],[id$="Preview"],[id$="List"],[id$="Plan"],[id$="Profiles"],[id$="Jobs"],[id$="Detail"],.kc-empty,.kf-empty,.ap-empty,.dw-empty';
+  const statusSelector = '#kcPreview,#kfStatus,#dwGpsStatus,#pkFeedback,#pwStatus,.kc-empty,.kf-empty,.ap-empty,.dw-empty';
   const dialogStyles = [
     'dialog.kirani-dialog{border:0;border-radius:18px;padding:0;width:min(440px,calc(100vw - 28px));max-width:440px;color:#202b25;background:#fffefa;box-shadow:0 24px 80px #10251c40}',
     'dialog.kirani-dialog::backdrop{background:#10251c80;backdrop-filter:blur(3px)}',
@@ -55,12 +55,14 @@
     ensureDialogStyles();
     const dialog = document.createElement('dialog');
     dialog.className = 'kirani-dialog';
+    dialog.setAttribute('aria-labelledby', 'kiraniDialogTitle');
+    if (description) dialog.setAttribute('aria-describedby', 'kiraniDialogDescription');
     const fieldMarkup = Array.isArray(fields)
       ? fields.map(field => '<label class="kd-label">' + escapeAttribute(field.label) + '<input class="kd-input" name="' + escapeAttribute(field.name) + '" type="' + escapeAttribute(field.type || 'text') + '" placeholder="' + escapeAttribute(field.placeholder || '') + '" value="' + escapeAttribute(field.defaultValue || '') + '" ' + (field.minLength ? 'minlength="' + Number(field.minLength) + '"' : '') + (field.min !== undefined ? ' min="' + escapeAttribute(field.min) + '"' : '') + (field.max !== undefined ? ' max="' + escapeAttribute(field.max) + '"' : '') + (field.step !== undefined ? ' step="' + escapeAttribute(field.step) + '"' : '') + (field.required === false ? '' : ' required') + '></label>').join('')
       : withInput
         ? '<label class="kd-label">' + escapeAttribute(label) + '<input class="kd-input" name="value" type="' + escapeAttribute(inputType) + '" placeholder="' + escapeAttribute(placeholder) + '" value="' + escapeAttribute(defaultValue) + '" ' + (minLength ? 'minlength="' + minLength + '"' : '') + ' required></label>'
         : '';
-    dialog.innerHTML = '<form method="dialog" class="kd-body"><div class="kd-eyebrow">Kirani confirmation</div><h2 class="kd-title">' + escapeAttribute(title) + '</h2>' + (description ? '<p class="kd-description">' + escapeAttribute(description) + '</p>' : '') + fieldMarkup + '<div class="kd-actions"><button class="kd-button" type="button" data-cancel>' + escapeAttribute(cancelLabel) + '</button><button class="kd-button ' + (danger ? 'danger' : 'primary') + '" type="submit" value="confirm">' + escapeAttribute(confirmLabel) + '</button></div></form>';
+    dialog.innerHTML = '<form method="dialog" class="kd-body"><div class="kd-eyebrow">Kirani confirmation</div><h2 id="kiraniDialogTitle" class="kd-title">' + escapeAttribute(title) + '</h2>' + (description ? '<p id="kiraniDialogDescription" class="kd-description">' + escapeAttribute(description) + '</p>' : '') + fieldMarkup + '<div class="kd-actions"><button class="kd-button" type="button" data-cancel>' + escapeAttribute(cancelLabel) + '</button><button class="kd-button ' + (danger ? 'danger' : 'primary') + '" type="submit" value="confirm">' + escapeAttribute(confirmLabel) + '</button></div></form>';
     const form = dialog.querySelector('form');
     const inputs = [...dialog.querySelectorAll('input')];
     let settled = false;
