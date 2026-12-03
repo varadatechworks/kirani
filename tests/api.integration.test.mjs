@@ -511,19 +511,19 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(earnedReplay.status,200);assert.equal(earnedReplay.data.status,'ALREADY_EARNED');
   const secondOrder=await call('customer','/customers/me/orders',{method:'POST',headers:{'idempotency-key':'ci-order-redeem-'+randomUUID()},body:JSON.stringify({cycleId:cycle,addressId:address.data.id,deliveryDate})});
   assert.equal(secondOrder.status,200);
-  const providerNotConfigured=await call('customer','/customers/me/orders/'+secondOrder.data.id+'/payment-intent',{method:'POST',body:JSON.stringify({})});assert.equal(providerNotConfigured.status,503);assert.equal(providerNotConfigured.error.code,'PAYMENT_PROVIDER_NOT_CONFIGURED');
-  const invalidIntentId=await call('customer','/customers/me/orders/bad/payment-intent',{method:'POST',body:JSON.stringify({})});assert.equal(invalidIntentId.status,404);
-  const paidIntentOrder=await call('customer','/customers/me/orders/'+order.data.id+'/payment-intent',{method:'POST',body:JSON.stringify({})});assert.equal(paidIntentOrder.status,409);
-  const makeIntentOrder=async suffix=>call('customer','/customers/me/orders',{method:'POST',headers:{'idempotency-key':'ci-intent-'+suffix+'-'+randomUUID()},body:JSON.stringify({cycleId:cycle,addressId:address.data.id,deliveryDate})});
-  const inProgressOrder=await makeIntentOrder('progress');assert.equal(inProgressOrder.status,200);
-  await pool.query("INSERT INTO payment_intents(tenant_id,order_id,provider,amount_minor,currency,status,created_by) VALUES($1,$2,'RAZORPAY',$3,'INR','CREATING',$4)",[tenant,inProgressOrder.data.id,inProgressOrder.data.totalMinor,userIds.customer]);
-  const inProgressIntent=await call('customer','/customers/me/orders/'+inProgressOrder.data.id+'/payment-intent',{method:'POST',body:JSON.stringify({})});assert.equal(inProgressIntent.status,409);assert.equal(inProgressIntent.error.code,'PAYMENT_INTENT_IN_PROGRESS');
-  await pool.query("UPDATE payment_intents SET status='FAILED' WHERE tenant_id=$1 AND order_id=$2",[tenant,inProgressOrder.data.id]);
-  const intentOrder=await makeIntentOrder('success');assert.equal(intentOrder.status,200);
+    const providerNotConfigured=await call('customer','/customers/me/orders/'+secondOrder.data.id+'/payment-intent',{method:'POST',body:JSON.stringify({})});assert.equal(providerNotConfigured.status,503);assert.equal(providerNotConfigured.error.code,'PAYMENT_PROVIDER_NOT_CONFIGURED');
   const originalFetch=globalThis.fetch,originalKeyId=process.env.RAZORPAY_KEY_ID,originalKeySecret=process.env.RAZORPAY_KEY_SECRET;
-  let providerCalls=0;
   process.env.RAZORPAY_KEY_ID='rzp_test_kirani';process.env.RAZORPAY_KEY_SECRET='ci-provider-secret';
   try {
+    const invalidIntentId=await call('customer','/customers/me/orders/bad/payment-intent',{method:'POST',body:JSON.stringify({})});assert.equal(invalidIntentId.status,404);
+    const paidIntentOrder=await call('customer','/customers/me/orders/'+order.data.id+'/payment-intent',{method:'POST',body:JSON.stringify({})});assert.equal(paidIntentOrder.status,409);
+    const makeIntentOrder=async suffix=>call('customer','/customers/me/orders',{method:'POST',headers:{'idempotency-key':'ci-intent-'+suffix+'-'+randomUUID()},body:JSON.stringify({cycleId:cycle,addressId:address.data.id,deliveryDate})});
+    const inProgressOrder=await makeIntentOrder('progress');assert.equal(inProgressOrder.status,200);
+    await pool.query("INSERT INTO payment_intents(tenant_id,order_id,provider,amount_minor,currency,status,created_by) VALUES($1,$2,'RAZORPAY',$3,'INR','CREATING',$4)",[tenant,inProgressOrder.data.id,inProgressOrder.data.totalMinor,userIds.customer]);
+    const inProgressIntent=await call('customer','/customers/me/orders/'+inProgressOrder.data.id+'/payment-intent',{method:'POST',body:JSON.stringify({})});assert.equal(inProgressIntent.status,409);assert.equal(inProgressIntent.error.code,'PAYMENT_INTENT_IN_PROGRESS');
+    await pool.query("UPDATE payment_intents SET status='FAILED' WHERE tenant_id=$1 AND order_id=$2",[tenant,inProgressOrder.data.id]);
+    const intentOrder=await makeIntentOrder('success');assert.equal(intentOrder.status,200);
+    let providerCalls=0;
     globalThis.fetch=async(input,options)=>{if(String(input)==='https://api.razorpay.com/v1/orders'){providerCalls++;return new Response(JSON.stringify({id:'order_mock_'+randomUUID().replaceAll('-','')}),{status:200,headers:{'content-type':'application/json'}})}return originalFetch(input,options)};
     const createdIntent=await call('customer','/customers/me/orders/'+intentOrder.data.id+'/payment-intent',{method:'POST',body:JSON.stringify({})});assert.equal(createdIntent.status,200);assert.equal(createdIntent.data.status,'OPEN');assert.equal(createdIntent.data.provider,'RAZORPAY');
     const reusedIntent=await call('customer','/customers/me/orders/'+intentOrder.data.id+'/payment-intent',{method:'POST',body:JSON.stringify({})});assert.equal(reusedIntent.status,200);assert.equal(reusedIntent.data.providerOrderId,createdIntent.data.providerOrderId);assert.equal(providerCalls,1);
@@ -538,7 +538,6 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
     if(originalKeyId===undefined)delete process.env.RAZORPAY_KEY_ID;else process.env.RAZORPAY_KEY_ID=originalKeyId;
     if(originalKeySecret===undefined)delete process.env.RAZORPAY_KEY_SECRET;else process.env.RAZORPAY_KEY_SECRET=originalKeySecret;
   }
-
   const redemptionKey='ci-loyalty-'+randomUUID();
   const redeemed=await call('customer','/customers/me/loyalty/redeem',{method:'POST',headers:{'idempotency-key':redemptionKey},body:JSON.stringify({orderId:secondOrder.data.id,points:10})});
   assert.equal(redeemed.status,200);assert.equal(redeemed.data.pointsRedeemed,'10');
