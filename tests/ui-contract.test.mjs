@@ -45,3 +45,12 @@ test('frontend calls tenant-scoped APIs and does not persist access tokens',()=>
   assert.ok(!html.includes('localStorage'));
   assert.ok(!html.includes('sessionStorage'));
 });
+
+test('public package trace exposes accessible loading and failure states',()=>{
+  const trace=readFileSync(new URL('../public/trace.html',import.meta.url),'utf8');
+  assert.match(trace,/id="traceContent"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.ok(trace.includes("root.setAttribute('role','alert')"));
+  const scripts=[...trace.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  assert.equal(scripts.length,1);
+  assert.doesNotThrow(()=>new Script(scripts[0][1]));
+});
