@@ -171,5 +171,100 @@ export async function handleFarmerProcurementRoutes(ctx){
    await c.query('UPDATE procurement_order_items SET quantity_accepted=$1 WHERE id=$2',[Number(accepted)/1000,item.rows[0].id]);const release=Number(qtyMilli(item.rows[0].quantity_ordered)-accepted)/1000;if(release>0)await c.query('UPDATE farmer_listings SET allocated_quantity=GREATEST(0,allocated_quantity-$1) WHERE id=$2 AND tenant_id=$3',[release,item.rows[0].listing_id,auth.tenantId]);const u=await c.query("UPDATE procurement_orders SET status='ACCEPTED',response_note=$1,responded_at=now(),updated_at=now() WHERE id=$2 RETURNING *,expected_delivery_date::text AS expected_delivery_date",[b.reason.trim(),poResponse[1]]);await audit(c,auth,cid,'procurement_order.accepted','procurement_order',poResponse[1],{acceptedQuantity:String(accepted)});return u.rows[0];
   });return send(res,poShape(r),cid),true;
  }
+
+ const rfqShape=r=>({id:r.id,rfqNumber:r.rfq_number,productId:r.product_id,productName:r.product_name??null,requestedQuantity:String(r.requested_quantity),unitCode:r.unit_code,expectedDeliveryDate:String(r.expected_delivery_date).slice(0,10),quoteDeadline:r.quote_deadline,status:r.status,notes:r.notes??null,createdAt:r.created_at,quotes:r.quotes??[]});
+ if(method==='POST'&&path==='/api/v1/admin/procurement/rfqs'){
+  requireRole(auth,'admin');const b=await bodyJson(req);
+  const deadline=typeof b.quoteDeadline==='string'?new Date(b.quoteDeadline):null;
+  const quantity=qtyMilli(b.requestedQuantity);
+  if(typeof b.rfqNumber!=='string'||b.rfqNumber.trim().length<3||b.rfqNumber.trim().length>60||!uuid.test(b.productId)||quantity===null||quantity<=0n||typeof b.unitCode!=='string'||b.unitCode.trim().length<1||b.unitCode.trim().length>20||!validDate(b.expectedDeliveryDate)||!deadline||Number.isNaN(deadline.getTime())||deadline<=new Date()||(b.notes!==undefined&&(typeof b.notes!=='string'||b.notes.length>1000)))fail(422,'PROCUREMENT_RFQ_VALIDATION','Provide an RFQ number, product, positive quantity, unit, delivery date and future quotation deadline.');
+  const r=await transaction(async c=>{
+   const product=await c.query('SELECT id,base_unit FROM products WHERE id=$1 AND tenant_id=$2 AND active=true',[b.productId,auth.tenantId]);
+   if(!product.rowCount)fail(404,'PROCUREMENT_RFQ_PRODUCT_NOT_FOUND','The selected active product was not found.');
+   if(product.rows[0].base_unit!==b.unitCode.trim())fail(422,'PROCUREMENT_RFQ_UNIT_MISMATCH','The RFQ unit must match the product base unit.');
+   const q=await c.query("INSERT INTO procurement_rfqs(tenant_id,rfq_number,product_id,requested_quantity,unit_code,expected_delivery_date,quote_deadline,notes,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(tenant_id,rfq_number) DO NOTHING RETURNING *",[auth.tenantId,b.rfqNumber.trim(),b.productId,Number(quantity)/1000,b.unitCode.trim(),b.expectedDeliveryDate,deadline.toISOString(),b.notes?.trim()||null,auth.userId]);
+   if(!q.rowCount)fail(409,'PROCUREMENT_RFQ_NUMBER_CONFLICT','An RFQ with this number already exists.');
+   await audit(c,auth,cid,'procurement_rfq.created','procurement_rfq',q.rows[0].id,{rfqNumber:b.rfqNumber.trim(),productId:b.productId,requestedQuantity:String(quantity)});
+   return q.rows[0];
+  });return send(res,rfqShape(r),cid),true;
+ }
+ if(method==='GET'&&path==='/api/v1/admin/procurement/rfqs'){
+  requireRole(auth,'admin');
+  const q=await db.query(`SELECT r.*,r.expected_delivery_date::text AS expected_delivery_date,p.name AS product_name,
+   COALESCE(json_agg(json_build_object('id',v.id,'farmerId',v.farmer_id,'farmerName',u.display_name,'listingId',v.listing_id,'offeredQuantity',v.offered_quantity::text,'unitPriceMinor',v.unit_price_minor::text,'expectedDeliveryDate',v.expected_delivery_date::text,'validUntil',v.valid_until::text,'notes',v.notes,'status',v.status,'createdAt',v.created_at) ORDER BY v.unit_price_minor ASC,v.created_at ASC) FILTER(WHERE v.id IS NOT NULL),'[]') AS quotes
+   FROM procurement_rfqs r JOIN products p ON p.id=r.product_id AND p.tenant_id=r.tenant_id
+   LEFT JOIN procurement_rfq_quotes v ON v.rfq_id=r.id AND v.tenant_id=r.tenant_id
+   LEFT JOIN users u ON u.id=v.farmer_id
+   WHERE r.tenant_id=$1 GROUP BY r.id,p.name ORDER BY r.created_at DESC LIMIT 200`,[auth.tenantId]);
+  return send(res,q.rows.map(rfqShape),cid),true;
+ }
+ if(method==='GET'&&path==='/api/v1/farmers/me/procurement/rfqs'){
+  requireRole(auth,'farmer');
+  const q=await db.query(`SELECT r.*,r.expected_delivery_date::text AS expected_delivery_date,p.name AS product_name,
+   v.id AS my_quote_id,v.status AS my_quote_status,v.unit_price_minor::text AS my_unit_price_minor
+   FROM procurement_rfqs r JOIN products p ON p.id=r.product_id AND p.tenant_id=r.tenant_id
+   JOIN farmer_profiles fp ON fp.tenant_id=r.tenant_id AND fp.farmer_id=$2 AND fp.verification_status='APPROVED'
+   JOIN farmer_listings fl ON fl.tenant_id=r.tenant_id AND fl.farmer_id=$2 AND fl.product_id=r.product_id AND fl.status='APPROVED'
+   LEFT JOIN procurement_rfq_quotes v ON v.tenant_id=r.tenant_id AND v.rfq_id=r.id AND v.farmer_id=$2
+   WHERE r.tenant_id=$1 AND r.status='OPEN' AND r.quote_deadline>now()
+   GROUP BY r.id,p.name,v.id,v.status,v.unit_price_minor ORDER BY r.quote_deadline ASC LIMIT 100`,[auth.tenantId,auth.userId]);
+  return send(res,q.rows.map(x=>({...rfqShape(x),myQuote:x.my_quote_id?{id:x.my_quote_id,status:x.my_quote_status,unitPriceMinor:x.my_unit_price_minor}:null})),cid),true;
+ }
+ const rfqQuote=path.match(/^\/api\/v1\/farmers\/me\/procurement\/rfqs\/([0-9a-f-]+)\/quotes$/i);
+ if(method==='POST'&&rfqQuote){
+  requireRole(auth,'farmer');if(!uuid.test(rfqQuote[1]))fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
+  const b=await bodyJson(req);const quantity=qtyMilli(b.offeredQuantity);
+  if(!uuid.test(b.listingId)||quantity===null||quantity<=0n||!Number.isSafeInteger(b.unitPriceMinor)||b.unitPriceMinor<0||!validDate(b.expectedDeliveryDate)||(b.validUntil!==undefined&&b.validUntil!==null&&!validDate(b.validUntil))||(b.notes!==undefined&&(typeof b.notes!=='string'||b.notes.length>1000)))fail(422,'PROCUREMENT_QUOTE_VALIDATION','Provide an approved listing, positive offered quantity, valid price and delivery date.');
+  const r=await transaction(async c=>{
+   const rfq=await c.query('SELECT * FROM procurement_rfqs WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[rfqQuote[1],auth.tenantId]);
+   if(!rfq.rowCount)fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
+   if(rfq.rows[0].status!=='OPEN'||new Date(rfq.rows[0].quote_deadline)<=new Date())fail(409,'PROCUREMENT_RFQ_CLOSED','This quotation request is no longer accepting offers.');
+   if(b.expectedDeliveryDate>String(rfq.rows[0].expected_delivery_date).slice(0,10))fail(422,'PROCUREMENT_QUOTE_DELIVERY_INVALID','The offered delivery date cannot be later than the RFQ delivery date.');
+   if(b.validUntil&&b.validUntil<String(rfq.rows[0].expected_delivery_date).slice(0,10))fail(422,'PROCUREMENT_QUOTE_VALIDITY_INVALID','The quotation validity must cover the requested delivery date.');
+   const profile=await c.query("SELECT 1 FROM farmer_profiles WHERE tenant_id=$1 AND farmer_id=$2 AND verification_status='APPROVED'",[auth.tenantId,auth.userId]);
+   if(!profile.rowCount)fail(403,'FARMER_NOT_VERIFIED','An approved farmer profile is required to submit a quotation.');
+   const listing=await c.query("SELECT * FROM farmer_listings WHERE id=$1 AND tenant_id=$2 AND farmer_id=$3 AND product_id=$4 AND status='APPROVED' FOR UPDATE",[b.listingId,auth.tenantId,auth.userId,rfq.rows[0].product_id]);
+   if(!listing.rowCount)fail(404,'PROCUREMENT_QUOTE_LISTING_NOT_FOUND','An approved listing for the requested product was not found.');
+   const available=qtyMilli(listing.rows[0].available_quantity)-qtyMilli(listing.rows[0].allocated_quantity??0);
+   if(quantity>available)fail(409,'INSUFFICIENT_LISTING_QUANTITY','The offered quantity exceeds unallocated listing availability.');
+   if(quantity>qtyMilli(rfq.rows[0].requested_quantity))fail(422,'PROCUREMENT_QUOTE_QUANTITY_INVALID','The offered quantity cannot exceed the RFQ quantity.');
+   const q=await c.query(`INSERT INTO procurement_rfq_quotes(tenant_id,rfq_id,farmer_id,listing_id,offered_quantity,unit_price_minor,expected_delivery_date,valid_until,notes)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)
+    ON CONFLICT(tenant_id,rfq_id,farmer_id) DO UPDATE SET listing_id=EXCLUDED.listing_id,offered_quantity=EXCLUDED.offered_quantity,unit_price_minor=EXCLUDED.unit_price_minor,expected_delivery_date=EXCLUDED.expected_delivery_date,valid_until=EXCLUDED.valid_until,notes=EXCLUDED.notes,status='SUBMITTED',updated_at=now()
+    WHERE procurement_rfq_quotes.status IN ('SUBMITTED','WITHDRAWN') RETURNING *`,[auth.tenantId,rfqQuote[1],auth.userId,b.listingId,Number(quantity)/1000,b.unitPriceMinor,b.expectedDeliveryDate,b.validUntil??null,b.notes?.trim()||null]);
+   if(!q.rowCount)fail(409,'PROCUREMENT_QUOTE_ALREADY_DECIDED','This quotation has already been awarded or declined.');
+   await audit(c,auth,cid,'procurement_rfq.quote_submitted','procurement_rfq_quote',q.rows[0].id,{rfqId:rfqQuote[1],listingId:b.listingId,offeredQuantity:String(quantity),unitPriceMinor:String(b.unitPriceMinor)});
+   return q.rows[0];
+  });
+  return send(res,{id:r.id,rfqId:r.rfq_id,offeredQuantity:String(r.offered_quantity),unitPriceMinor:String(r.unit_price_minor),expectedDeliveryDate:String(r.expected_delivery_date).slice(0,10),validUntil:r.valid_until?String(r.valid_until).slice(0,10):null,status:r.status},cid),true;
+ }
+ const rfqAward=path.match(/^\/api\/v1\/admin\/procurement\/rfqs\/([0-9a-f-]+)\/award$/i);
+ if(method==='POST'&&rfqAward){
+  requireRole(auth,'admin');if(!uuid.test(rfqAward[1]))fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
+  const b=await bodyJson(req);if(!uuid.test(b.quoteId)||typeof b.poNumber!=='string'||b.poNumber.trim().length<3||b.poNumber.trim().length>60)fail(422,'PROCUREMENT_RFQ_AWARD_INVALID','Choose a quotation and provide a purchase-order number.');
+  const r=await transaction(async c=>{
+   const rfq=await c.query('SELECT * FROM procurement_rfqs WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[rfqAward[1],auth.tenantId]);
+   if(!rfq.rowCount)fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
+   if(rfq.rows[0].status!=='OPEN')fail(409,'PROCUREMENT_RFQ_CLOSED','Only an open RFQ can be awarded.');
+   const quote=await c.query("SELECT q.*,fl.available_quantity,fl.allocated_quantity,fl.unit_code,fl.status AS listing_status,fp.verification_status FROM procurement_rfq_quotes q JOIN farmer_listings fl ON fl.id=q.listing_id AND fl.tenant_id=q.tenant_id JOIN farmer_profiles fp ON fp.tenant_id=q.tenant_id AND fp.farmer_id=q.farmer_id WHERE q.id=$1 AND q.rfq_id=$2 AND q.tenant_id=$3 AND q.status='SUBMITTED' FOR UPDATE OF q,fl",[b.quoteId,rfqAward[1],auth.tenantId]);
+   if(!quote.rowCount)fail(404,'PROCUREMENT_QUOTE_NOT_FOUND','The submitted quotation was not found.');
+   const v=quote.rows[0],quantity=qtyMilli(v.offered_quantity),available=qtyMilli(v.available_quantity)-qtyMilli(v.allocated_quantity??0);
+   if(v.listing_status!=='APPROVED'||v.verification_status!=='APPROVED')fail(409,'PROCUREMENT_QUOTE_NOT_ELIGIBLE','The farmer and listing must remain approved before award.');
+   if(quantity>available)fail(409,'INSUFFICIENT_LISTING_QUANTITY','The farmer listing no longer has enough unallocated quantity.');
+   const total=(BigInt(v.unit_price_minor)*quantity+500n)/1000n;
+   const policy=await c.query('SELECT enabled,threshold_minor FROM procurement_approval_policies WHERE tenant_id=$1',[auth.tenantId]);
+   const approvalRequired=Boolean(policy.rows[0]?.enabled)&&total>=BigInt(policy.rows[0].threshold_minor);
+   const initialStatus=approvalRequired?'PENDING_APPROVAL':'ISSUED';
+   const po=await c.query("INSERT INTO procurement_orders(tenant_id,po_number,farmer_id,status,expected_delivery_date,created_by) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(tenant_id,po_number) DO NOTHING RETURNING *",[auth.tenantId,b.poNumber.trim(),v.farmer_id,initialStatus,v.expected_delivery_date,auth.userId]);
+   if(!po.rowCount)fail(409,'PROCUREMENT_PO_NUMBER_CONFLICT','A purchase order with this number already exists for this tenant.');
+   const item=await c.query('INSERT INTO procurement_order_items(tenant_id,procurement_order_id,listing_id,product_id,quantity_ordered,unit_code,unit_price_minor,line_total_minor) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *',[auth.tenantId,po.rows[0].id,v.listing_id,rfq.rows[0].product_id,Number(quantity)/1000,v.unit_code,v.unit_price_minor,total.toString()]);
+   await c.query('UPDATE farmer_listings SET allocated_quantity=allocated_quantity+$1 WHERE id=$2 AND tenant_id=$3',[Number(quantity)/1000,v.listing_id,auth.tenantId]);
+   await c.query("UPDATE procurement_rfq_quotes SET status=CASE WHEN id=$1 THEN 'AWARDED' ELSE 'DECLINED' END,updated_at=now() WHERE rfq_id=$2 AND tenant_id=$3 AND status='SUBMITTED'",[b.quoteId,rfqAward[1],auth.tenantId]);
+   await c.query("UPDATE procurement_rfqs SET status='AWARDED',awarded_quote_id=$1,updated_at=now() WHERE id=$2 AND tenant_id=$3",[b.quoteId,rfqAward[1],auth.tenantId]);
+   await audit(c,auth,cid,'procurement_rfq.awarded','procurement_rfq',rfqAward[1],{quoteId:b.quoteId,purchaseOrderId:po.rows[0].id,poNumber:b.poNumber.trim(),approvalRequired});
+   return {...po.rows[0],items:[{id:item.rows[0].id,productId:item.rows[0].product_id,quantityOrdered:String(item.rows[0].quantity_ordered),unitCode:item.rows[0].unit_code,unitPriceMinor:String(item.rows[0].unit_price_minor),lineTotalMinor:String(item.rows[0].line_total_minor)}]};
+  });
+  return send(res,poShape(r),cid),true;
+ }
  return false;
 }
