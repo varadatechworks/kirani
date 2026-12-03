@@ -175,7 +175,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(supportDecision.status,200);assert.equal(supportDecision.data.status,'RESOLVED');
   const resolvedTicketMessage=await call('admin','/admin/support/'+ticket.data.id+'/messages',{method:'POST',body:JSON.stringify({message:'This must not append after resolution.'})});
   assert.equal(resolvedTicketMessage.status,409);assert.equal(resolvedTicketMessage.error.code,'SUPPORT_TICKET_CLOSED');
-  const malformedTicketId=await call('customer','/customers/me/support/not-a-uuid');
+  const malformedTicketId=await call('customer','/customers/me/support/00000000-0000-0000-0000-000000000000');
   assert.equal(malformedTicketId.status,404);assert.equal(malformedTicketId.error.code,'SUPPORT_TICKET_NOT_FOUND');
 
   const report=await call('admin','/admin/reports/operations');
