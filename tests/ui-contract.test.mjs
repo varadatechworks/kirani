@@ -17,8 +17,8 @@ const pageScripts=[
 ];
 
 test('every browser script referenced by the app exists and parses',()=>{
-  const tags=[...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)];
-  const inline=tags.filter(([,attrs])=>!/\\bsrc\\s*=/.test(attrs));
+  const tags=[...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  const inline=tags.filter(([,attrs])=>!/\bsrc\s*=/.test(attrs));
   assert.equal(inline.length,1,'expected one inline application script');
   for(const [, , source] of inline)assert.doesNotThrow(()=>new Script(source));
   for(const name of pageScripts){
