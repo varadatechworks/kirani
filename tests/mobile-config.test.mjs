@@ -1,38 +1,39 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-async function loadConfig({ apiUrl, enableDevLogin, dev } = {}) {
-  const keys = ['EXPO_PUBLIC_API_BASE_URL', 'EXPO_PUBLIC_ENABLE_DEV_TOKEN_LOGIN'];
-  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+async function loadConfig({ enableDevLogin, dev } = {}) {
+  const previous = process.env.EXPO_PUBLIC_ENABLE_DEV_TOKEN_LOGIN;
   const previousDev = globalThis.__DEV__;
-  for (const key of keys) delete process.env[key];
-  if (apiUrl !== undefined) process.env.EXPO_PUBLIC_API_BASE_URL = apiUrl;
-  if (enableDevLogin !== undefined) process.env.EXPO_PUBLIC_ENABLE_DEV_TOKEN_LOGIN = enableDevLogin;
+  if (enableDevLogin === undefined) delete process.env.EXPO_PUBLIC_ENABLE_DEV_TOKEN_LOGIN;
+  else process.env.EXPO_PUBLIC_ENABLE_DEV_TOKEN_LOGIN = enableDevLogin;
   if (dev === undefined) delete globalThis.__DEV__;
   else globalThis.__DEV__ = dev;
   try {
     return await import('../apps/mobile/src/config.js?config-test=' + Math.random());
   } finally {
-    for (const key of keys) {
-      if (previous[key] === undefined) delete process.env[key];
-      else process.env[key] = previous[key];
-    }
+    if (previous === undefined) delete process.env.EXPO_PUBLIC_ENABLE_DEV_TOKEN_LOGIN;
+    else process.env.EXPO_PUBLIC_ENABLE_DEV_TOKEN_LOGIN = previous;
     if (previousDev === undefined) delete globalThis.__DEV__;
     else globalThis.__DEV__ = previousDev;
   }
 }
 
 test('mobile API URL defaults to empty and strips exactly one trailing slash', async () => {
-  const empty = await loadConfig();
-  assert.equal(empty.API_BASE_URL, '');
-  assert.equal(empty.getApiBaseUrl(), '');
-
-  const normalized = await loadConfig({ apiUrl: 'https://api.example.test/' });
-  assert.equal(normalized.API_BASE_URL, 'https://api.example.test');
-  assert.equal(normalized.getApiBaseUrl(), 'https://api.example.test');
-
-  const unchanged = await loadConfig({ apiUrl: 'https://api.example.test/v1' });
-  assert.equal(unchanged.API_BASE_URL, 'https://api.example.test/v1');
+  const config = await import('../apps/mobile/src/config.js?api-url-test');
+  const previous = process.env.EXPO_PUBLIC_API_BASE_URL;
+  try {
+    delete process.env.EXPO_PUBLIC_API_BASE_URL;
+    assert.equal(config.getApiBaseUrl(), '');
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://api.example.test/';
+    assert.equal(config.getApiBaseUrl(), 'https://api.example.test');
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://api.example.test/v1';
+    assert.equal(config.getApiBaseUrl(), 'https://api.example.test/v1');
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://api.example.test//';
+    assert.equal(config.getApiBaseUrl(), 'https://api.example.test/');
+  } finally {
+    if (previous === undefined) delete process.env.EXPO_PUBLIC_API_BASE_URL;
+    else process.env.EXPO_PUBLIC_API_BASE_URL = previous;
+  }
 });
 
 test('development token login requires both a development build and explicit opt-in', async () => {
@@ -53,7 +54,6 @@ test('development token login requires both a development build and explicit opt
 });
 
 test('mobile app name remains stable across environment configuration', async () => {
-  const config = await loadConfig({ dev: true, enableDevLogin: 'true', apiUrl: 'http://localhost:3000/' });
+  const config = await loadConfig({ dev: true, enableDevLogin: 'true' });
   assert.equal(config.APP_NAME, 'Kirani');
-  assert.equal(config.API_BASE_URL, 'http://localhost:3000');
 });
