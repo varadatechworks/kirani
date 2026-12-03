@@ -39,7 +39,6 @@ CREATE TABLE IF NOT EXISTS procurement_rfq_quotes (
  UNIQUE(tenant_id,rfq_id,farmer_id),
  UNIQUE(tenant_id,id),
  FOREIGN KEY(tenant_id,rfq_id) REFERENCES procurement_rfqs(tenant_id,id),
- FOREIGN KEY(tenant_id,listing_id) REFERENCES farmer_listings(tenant_id,id)
 );
 CREATE INDEX IF NOT EXISTS procurement_rfq_quotes_compare_idx
  ON procurement_rfq_quotes(tenant_id,rfq_id,status,unit_price_minor,created_at);
