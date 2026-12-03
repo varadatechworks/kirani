@@ -161,6 +161,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
 
   const listing=await call('farmer','/farmers/me/listings',{method:'POST',body:JSON.stringify({productId:product.data.id,availableQuantity:50,unitCode:'KG'})});
   assert.equal(listing.status,200);assert.equal(listing.data.status,'SUBMITTED');
+  const farmerListingList=await call('farmer','/farmers/me/listings');assert.equal(farmerListingList.status,200);assert.ok(farmerListingList.data.some(x=>x.id===listing.data.id));
   const pending=await call('admin','/admin/listings');
   assert.equal(pending.status,200);assert.equal(pending.data.length,1);
   const decision=await call('admin','/admin/listings/'+listing.data.id+'/decision',{method:'POST',body:JSON.stringify({decision:'approve',reason:'CI approval verification'})});
@@ -455,6 +456,10 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(replay.status,200);assert.equal(replay.data.id,order.data.id);assert.equal(replay.data.idempotentReplay,true);
   const orderDetail=await call('customer','/orders/'+order.data.id);
   assert.equal(orderDetail.status,200);assert.equal(orderDetail.data.items.length,1);assert.equal(orderDetail.data.deliveryAddress.postalCode,'560001');
+  const customerOrderList=await call('customer','/customers/me/orders?limit=0');assert.equal(customerOrderList.status,200);assert.ok(customerOrderList.data.some(x=>x.id===order.data.id));
+  const adminOrderList=await call('admin','/admin/orders?limit=1000');assert.equal(adminOrderList.status,200);assert.ok(adminOrderList.data.some(x=>x.id===order.data.id));
+  const malformedOrderLookup=await call('customer','/orders/bad');assert.equal(malformedOrderLookup.status,404);
+  const missingOrderLookup=await call('customer','/orders/'+randomUUID());assert.equal(missingOrderLookup.status,404);
   const crossTenantOrderRead=await call('otherCustomer','/orders/'+order.data.id);
   assert.equal(crossTenantOrderRead.status,404);assert.equal(crossTenantOrderRead.error.code,'ORDER_NOT_FOUND');
   const crossTenantAddressList=await call('otherCustomer','/customers/me/addresses');
@@ -502,6 +507,8 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const captured=await call('admin','/admin/orders/'+order.data.id+'/payments/record',{method:'POST',body:JSON.stringify({method:'UPI',externalReference:'UPI-CI-'+randomUUID(),amountMinor:order.data.totalMinor,reason:'CI payment settlement reconciliation'})});
   assert.equal(captured.status,200);assert.equal(captured.data.paymentStatus,'PAID');
   const referredOrder=(await pool.query("INSERT INTO orders(tenant_id,customer_id,cycle_id,order_type,fulfilment_status,payment_status,currency,subtotal_minor,discount_minor,tax_minor,total_minor) VALUES($1,$2,$3,'AD_HOC','DELIVERED','PAID','INR',10000,0,0,10000) RETURNING id",[tenant,userIds.customer2,cycle])).rows[0].id;
+  const customerCannotReadOtherCustomerOrder=await call('customer','/orders/'+referredOrder);assert.equal(customerCannotReadOtherCustomerOrder.status,404);
+  const adminCanReadOtherCustomerOrder=await call('admin','/orders/'+referredOrder);assert.equal(adminCanReadOtherCustomerOrder.status,200);
   const referralQueue=await call('admin','/admin/loyalty/referrals');assert.equal(referralQueue.status,200);assert.ok(referralQueue.data.some(x=>x.id===acceptedReferral.data.id));
   const referralReward=await call('admin','/admin/loyalty/referrals/'+acceptedReferral.data.id+'/reward',{method:'POST',body:JSON.stringify({})});
   assert.equal(referralReward.status,200);assert.equal(referralReward.data.pointsAwarded,'20');assert.equal(referralReward.data.qualifiedOrderId,referredOrder);
@@ -645,6 +652,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   await pool.query("UPDATE tenants SET status='active' WHERE id=$1",[tenant]);
   const reactivatedTenant=await call('admin','/admin/dashboard');assert.equal(reactivatedTenant.status,200);
 
+  const unavailableEndpoint=await call('customer','/no-such-workflow');assert.equal(unavailableEndpoint.status,404);assert.equal(unavailableEndpoint.error.code,'ENDPOINT_NOT_FOUND');
   const forbidden=await call('customer','/admin/dashboard');
   assert.equal(forbidden.status,403);
 });

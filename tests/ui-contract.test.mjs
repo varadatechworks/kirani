@@ -64,4 +64,7 @@ test('native mobile workspace exposes accessible loading, success and error feed
   assert.ok(app.includes('{!!error && <Message error>'));
   assert.ok(app.includes('ActivityIndicator'));
   assert.ok(app.includes('if (busy) return <SafeAreaView'));
+  const processing=readFileSync(new URL('../public/processing-workspace.js',import.meta.url),'utf8');
+  assert.ok(processing.includes('id="pwStatus" class="pw-status" role="status" aria-live="polite"'));
+  assert.ok(processing.includes("pwStatus.dataset.state='error'"));
 });
