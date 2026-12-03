@@ -37,6 +37,32 @@ export async function handleFarmerProcurementRoutes(ctx){
    return {...po.rows[0],items:[{id:item.rows[0].id,productId:item.rows[0].product_id,quantityOrdered:String(item.rows[0].quantity_ordered),unitCode:item.rows[0].unit_code,unitPriceMinor:String(item.rows[0].unit_price_minor),lineTotalMinor:String(item.rows[0].line_total_minor)}]};
   });return send(res,poShape(r),cid),true;
  }
+ const poAmend=path.match(/^\/api\/v1\/admin\/procurement\/orders\/([0-9a-f-]+)\/amend$/i);
+ if(method==='POST'&&poAmend){
+  requireRole(auth,'admin');if(!uuid.test(poAmend[1]))fail(404,'PROCUREMENT_ORDER_NOT_FOUND','Purchase order was not found.');
+  const b=await bodyJson(req);const quantity=qtyMilli(b.quantity);
+  if(quantity===null||quantity<=0n||!Number.isSafeInteger(b.unitPriceMinor)||b.unitPriceMinor<0||typeof b.reason!=='string'||b.reason.trim().length<3||b.reason.trim().length>500)fail(422,'PROCUREMENT_AMENDMENT_INVALID','Provide a positive quantity, valid unit price and amendment reason (3–500 characters).');
+  const r=await transaction(async c=>{
+   const q=await c.query('SELECT * FROM procurement_orders WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[poAmend[1],auth.tenantId]);
+   if(!q.rowCount)fail(404,'PROCUREMENT_ORDER_NOT_FOUND','Purchase order was not found.');
+   if(q.rows[0].status!=='ISSUED')fail(409,'PROCUREMENT_ORDER_STATE_CONFLICT','Only an issued purchase order awaiting farmer response can be amended.');
+   const receipts=await c.query('SELECT 1 FROM goods_receipts WHERE procurement_order_id=$1 AND tenant_id=$2 LIMIT 1',[poAmend[1],auth.tenantId]);
+   if(receipts.rowCount)fail(409,'PROCUREMENT_ORDER_HAS_RECEIPTS','A purchase order cannot be amended after goods receipt has started.');
+   const lines=await c.query('SELECT * FROM procurement_order_items WHERE procurement_order_id=$1 AND tenant_id=$2 FOR UPDATE',[poAmend[1],auth.tenantId]);
+   if(lines.rowCount!==1)fail(409,'PROCUREMENT_AMENDMENT_LINE_COUNT','Amendment is currently supported only for single-line purchase orders.');
+   const line=lines.rows[0],listing=await c.query('SELECT * FROM farmer_listings WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[line.listing_id,auth.tenantId]);
+   if(!listing.rowCount)fail(409,'PROCUREMENT_LISTING_UNAVAILABLE','The linked farmer listing is no longer available.');
+   const previous=qtyMilli(line.quantity_ordered),allocated=qtyMilli(listing.rows[0].allocated_quantity??0),available=qtyMilli(listing.rows[0].available_quantity);
+   const revisedAllocation=allocated-previous+quantity;
+   if(revisedAllocation<0n||revisedAllocation>available)fail(409,'INSUFFICIENT_LISTING_QUANTITY','The amended quantity exceeds the farmer listing availability.');
+   const total=(BigInt(b.unitPriceMinor)*quantity+500n)/1000n;
+   await c.query('UPDATE farmer_listings SET allocated_quantity=$1 WHERE id=$2 AND tenant_id=$3',[Number(revisedAllocation)/1000,line.listing_id,auth.tenantId]);
+   const updated=await c.query('UPDATE procurement_order_items SET quantity_ordered=$1,unit_price_minor=$2,line_total_minor=$3 WHERE id=$4 AND tenant_id=$5 RETURNING *',[Number(quantity)/1000,b.unitPriceMinor,total.toString(),line.id,auth.tenantId]);
+   const u=await c.query('UPDATE procurement_orders SET updated_at=now() WHERE id=$1 AND tenant_id=$2 RETURNING *,expected_delivery_date::text AS expected_delivery_date',[poAmend[1],auth.tenantId]);
+   await audit(c,auth,cid,'procurement_order.amended','procurement_order',poAmend[1],{reason:b.reason.trim(),previousQuantity:String(previous),quantity:String(quantity),previousUnitPriceMinor:String(line.unit_price_minor),unitPriceMinor:String(b.unitPriceMinor),previousTotalMinor:String(line.line_total_minor),totalMinor:total.toString()});
+   return {...u.rows[0],items:[{id:updated.rows[0].id,productId:updated.rows[0].product_id,quantityOrdered:String(updated.rows[0].quantity_ordered),unitCode:updated.rows[0].unit_code,unitPriceMinor:String(updated.rows[0].unit_price_minor),lineTotalMinor:String(updated.rows[0].line_total_minor)}]};
+  });return send(res,poShape(r),cid),true;
+ }
  const poReschedule=path.match(/^\/api\/v1\/admin\/procurement\/orders\/([0-9a-f-]+)\/delivery-date$/i);
  if(method==='POST'&&poReschedule){
   requireRole(auth,'admin');if(!uuid.test(poReschedule[1]))fail(404,'PROCUREMENT_ORDER_NOT_FOUND','Purchase order was not found.');
