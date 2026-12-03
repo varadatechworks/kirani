@@ -54,3 +54,12 @@ test('public package trace exposes accessible loading and failure states',()=>{
   assert.equal(scripts.length,1);
   assert.doesNotThrow(()=>new Script(scripts[0][1]));
 });
+
+test('native mobile workspace exposes accessible loading, success and error feedback',()=>{
+  const app=readFileSync(new URL('../apps/mobile/App.js',import.meta.url),'utf8');
+  assert.ok(app.includes("accessibilityLiveRegion={error ? 'assertive' : 'polite'}"));
+  assert.ok(app.includes('{!!notice && <Message>}'));
+  assert.ok(app.includes('{!!error && <Message error>}'));
+  assert.ok(app.includes('ActivityIndicator'));
+  assert.ok(app.includes('disabled={busy}'));
+});

@@ -22,7 +22,7 @@ function Button({ title, onPress, secondary, disabled }) {
   </Pressable>;
 }
 function Message({ children, error }) {
-  return <View accessibilityLiveRegion="polite" style={[styles.message, error && styles.errorMessage]}><Text style={error ? styles.errorText : styles.messageText}>{children}</Text></View>;
+  return <View accessibilityLiveRegion={error ? 'assertive' : 'polite'} style={[styles.message, error && styles.errorMessage]}><Text style={error ? styles.errorText : styles.messageText}>{children}</Text></View>;
 }
 export default function App() {
   const [token, setToken] = useState(null);

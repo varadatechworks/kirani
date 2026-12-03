@@ -49,3 +49,32 @@ test('shared dialog actions are exposed for workspace confirmations', () => {
   assert.equal(typeof globalThis.KiraniUiFeedback.requestText, 'function');
   assert.equal(typeof globalThis.KiraniUiFeedback.confirmAction, 'function');
 });
+
+test('status observer marks asynchronously inserted workspace messages', () => {
+  const OriginalObserver = globalThis.MutationObserver;
+  let onMutation;
+  globalThis.MutationObserver = class {
+    constructor(callback) { onMutation = callback; }
+    observe(root, options) { assert.ok(root); assert.deepEqual(options, { childList: true, subtree: true }); }
+  };
+  try {
+    const root = { nodeType: 1, matches: () => false, querySelectorAll: () => [] };
+    globalThis.KiraniUiFeedback.observe(root);
+    const attributes = {};
+    const child = {
+      nodeType: 1, matches: () => true,
+      setAttribute: (name, value) => { attributes[name] = value; },
+      querySelectorAll: () => []
+    };
+    onMutation([{ addedNodes: [child] }]);
+    assert.deepEqual(attributes, { role: 'status', 'aria-live': 'polite', 'aria-atomic': 'true' });
+  } finally {
+    if (OriginalObserver) globalThis.MutationObserver = OriginalObserver;
+    else delete globalThis.MutationObserver;
+  }
+});
+
+test('shared dialog helpers fail safely when native dialog support is unavailable', async () => {
+  assert.equal(await globalThis.KiraniUiFeedback.requestText({ title: 'Reason' }), null);
+  assert.equal(await globalThis.KiraniUiFeedback.confirmAction({ title: 'Confirm' }), null);
+});
