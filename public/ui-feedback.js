@@ -1,6 +1,6 @@
 (() => {
   const observedRoots = new WeakSet();
-  const statusSelector = '#kcPreview,#kfStatus,#dwGpsStatus,#pkFeedback,#pwStatus,.kc-empty,.kf-empty,.ap-empty,.dw-empty';
+  const statusSelector = '#kcPreview,#kfStatus,#dwGpsStatus,#pkFeedback,#pwStatus,.kc-empty,.kf-empty,.kf-muted,.ap-empty,.dw-empty';
   const dialogStyles = [
     'dialog.kirani-dialog{border:0;border-radius:18px;padding:0;width:min(440px,calc(100vw - 28px));max-width:440px;color:#202b25;background:#fffefa;box-shadow:0 24px 80px #10251c40}',
     'dialog.kirani-dialog::backdrop{background:#10251c80;backdrop-filter:blur(3px)}',
