@@ -39,7 +39,7 @@ test('workspace API failures use shared accessible feedback and avoid native dia
   assert.ok(!html.includes('prompt(')&&!html.includes('window.prompt(')&&!html.includes('confirm(')&&!html.includes('window.confirm('),'main dashboard must not use native browser dialogs');
   assert.ok(!html.includes('const $=s=>document.querySelector(s), $=s=>'),'main dashboard selectors must not redeclare $');
   const feedback=readFileSync(new URL('../public/ui-feedback.js',import.meta.url),'utf8');
-  for(const selector of ['#kcPreview','#kfStatus','#dwGpsStatus','#pkFeedback','#pwStatus','.kc-empty','.kf-empty','.ap-empty','.dw-empty'])assert.ok(feedback.includes(selector),'missing live status target '+selector);
+  for(const selector of ['#kcPreview','#kfStatus','#dwGpsStatus','#pkFeedback','#pwStatus','#apRfqs','#kfRfqs','.kc-empty','.kf-empty','.ap-empty','.dw-empty'])assert.ok(feedback.includes(selector),'missing live status target '+selector);
   assert.match(html,/id="toast"[^>]*role="status"[^>]*aria-live="polite"[^>]*aria-atomic="true"/);
 });
 
@@ -70,4 +70,15 @@ test('native mobile workspace exposes accessible loading, success and error feed
   const processing=readFileSync(new URL('../public/processing-workspace.js',import.meta.url),'utf8');
   assert.ok(processing.includes('id="pwStatus" class="pw-status" role="status" aria-live="polite"'));
   assert.ok(processing.includes("pwStatus.dataset.state='error'"));
+});
+
+test('RFQ workspaces are wired to tenant-scoped admin and farmer APIs',()=>{
+  const admin=readFileSync(new URL('admin-procurement.js',publicDir),'utf8');
+  const farmer=readFileSync(new URL('farmer-workspace.js',publicDir),'utf8');
+  assert.ok(admin.includes("apiCall('/admin/procurement/rfqs')"));
+  assert.ok(admin.includes("apiCall('/admin/procurement/rfqs/'+"));
+  assert.ok(farmer.includes("apiCall('/farmers/me/procurement/rfqs')"));
+  assert.ok(farmer.includes("apiCall('/farmers/me/procurement/rfqs/'+"));
+  assert.ok(admin.includes('Award & create PO'));
+  assert.ok(farmer.includes('Submit quotation'));
 });
