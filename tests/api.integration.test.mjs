@@ -288,7 +288,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(approveHighValueAward.status,200);assert.equal(approveHighValueAward.data.status,'ISSUED');
   const expiringRfq=await call('admin','/admin/procurement/rfqs',{method:'POST',body:JSON.stringify({rfqNumber:'RFQ-EXPIRED-'+randomUUID(),productId:product.data.id,requestedQuantity:2,unitCode:'KG',expectedDeliveryDate,quoteDeadline:rfqDeadline})});
   assert.equal(expiringRfq.status,200);
-  await pool.query("UPDATE procurement_rfqs SET quote_deadline=now()-interval '1 minute' WHERE id=$1 AND tenant_id=$2",[expiringRfq.data.id,tenant]);
+  await pool.query("UPDATE procurement_rfqs SET created_at=now()-interval '1 hour',quote_deadline=now()-interval '1 minute' WHERE id=$1 AND tenant_id=$2",[expiringRfq.data.id,tenant]);
   const lateRfqQuote=await call('farmer','/farmers/me/procurement/rfqs/'+expiringRfq.data.id+'/quotes',{method:'POST',body:JSON.stringify({listingId:listing.data.id,offeredQuantity:2,unitPriceMinor:7000,expectedDeliveryDate})});
   assert.equal(lateRfqQuote.status,409);assert.equal(lateRfqQuote.error.code,'PROCUREMENT_RFQ_CLOSED');
   const cancelRfq=await call('admin','/admin/procurement/rfqs',{method:'POST',body:JSON.stringify({rfqNumber:'RFQ-CANCEL-'+randomUUID(),productId:product.data.id,requestedQuantity:2,unitCode:'KG',expectedDeliveryDate,quoteDeadline:rfqDeadline})});
