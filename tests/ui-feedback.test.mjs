@@ -168,3 +168,109 @@ test('accessible dialogs validate trimmed input, collect fields, confirm and can
     else globalThis.HTMLDialogElement = previousDialog;
   }
 });
+
+
+test('UI feedback safely ignores missing nodes and observes a root only once', () => {
+  const originalObserver = globalThis.MutationObserver;
+  let constructions = 0;
+  globalThis.MutationObserver = class {
+    constructor() { constructions++; }
+    observe() {}
+  };
+  try {
+    const feedback = globalThis.KiraniUiFeedback;
+    assert.doesNotThrow(() => feedback.markStatus(null));
+    assert.doesNotThrow(() => feedback.markStatus({ nodeType: 3 }));
+    assert.doesNotThrow(() => feedback.observe(null));
+    const root = { nodeType: 1, matches: () => false, querySelectorAll: () => [] };
+    feedback.observe(root);
+    feedback.observe(root);
+    assert.equal(constructions, 1, 'the same root must not receive duplicate observers');
+  } finally {
+    if (originalObserver) globalThis.MutationObserver = originalObserver;
+    else delete globalThis.MutationObserver;
+  }
+});
+
+test('UI feedback walks nested status targets even when the inserted parent is not a status region', () => {
+  const attributes = {};
+  const child = {
+    nodeType: 1,
+    matches: selector => selector.includes('#kfStatus'),
+    setAttribute: (name, value) => { attributes[name] = value; },
+    querySelectorAll: () => []
+  };
+  const parent = {
+    nodeType: 1,
+    matches: () => false,
+    setAttribute: () => assert.fail('non-status parent must not be marked'),
+    querySelectorAll: selector => {
+      assert.ok(selector.includes('#kfStatus'));
+      return [child];
+    }
+  };
+  globalThis.KiraniUiFeedback.markStatus(parent);
+  assert.deepEqual(attributes, {
+    role: 'status',
+    'aria-live': 'polite',
+    'aria-atomic': 'true'
+  });
+});
+
+test('UI feedback classifies string status codes and unknown errors without treating them as network failures', () => {
+  assert.deepEqual(classify({ status: '503' }), { state: 'service', label: 'Service issue' });
+  assert.deepEqual(classify({ status: '409' }), { state: 'action', label: 'Action needs attention' });
+  assert.deepEqual(classify(new Error('Unexpected response from the application')), {
+    state: 'action',
+    label: 'Action needs attention'
+  });
+});
+
+test('accessible dialogs close through the native cancel event', async () => {
+  const previousDocument = globalThis.document;
+  const previousDialog = globalThis.HTMLDialogElement;
+  const dialogs = [];
+  class FakeInput {
+    constructor(name) { this.name = name; this.value = ''; }
+    reportValidity() { return true; }
+    focus() {}
+  }
+  class FakeDialog {
+    handlers = {};
+    constructor() { this.inputs = []; this.form = { addEventListener: (name, callback) => { this.submit = callback; } }; }
+    set innerHTML(value) { this.inputs = [...value.matchAll(/name="([^"]+)"/g)].map(match => new FakeInput(match[1])); }
+    setAttribute() {}
+    querySelector(selector) {
+      if (selector === 'form') return this.form;
+      if (selector === '[data-cancel]') return { addEventListener: (name, callback) => { this.cancelButton = callback; } };
+      return null;
+    }
+    querySelectorAll() { return this.inputs; }
+    addEventListener(name, callback) { this.handlers[name] = callback; }
+    showModal() {}
+    close() { this.closed = true; }
+    remove() { this.removed = true; }
+  }
+  globalThis.HTMLDialogElement = class {};
+  globalThis.document = {
+    getElementById: () => ({ id: 'kiraniDialogStyles' }),
+    createElement: () => new FakeDialog(),
+    head: { append() {} },
+    body: { append: dialog => dialogs.push(dialog) }
+  };
+  try {
+    const pending = globalThis.KiraniUiFeedback.confirmAction({ title: 'Confirm' });
+    const dialog = dialogs.at(-1);
+    let prevented = false;
+    dialog.handlers.cancel({ preventDefault: () => { prevented = true; } });
+    assert.equal(await pending, null);
+    assert.equal(prevented, true);
+    assert.equal(dialog.closed, true);
+    assert.equal(dialog.removed, true);
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousDialog === undefined) delete globalThis.HTMLDialogElement;
+    else globalThis.HTMLDialogElement = previousDialog;
+  }
+});
