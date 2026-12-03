@@ -216,7 +216,7 @@ export async function handleFarmerProcurementRoutes(ctx){
   const b=await bodyJson(req);const quantity=qtyMilli(b.offeredQuantity);
   if(!uuid.test(b.listingId)||quantity===null||quantity<=0n||!Number.isSafeInteger(b.unitPriceMinor)||b.unitPriceMinor<0||!validDate(b.expectedDeliveryDate)||(b.validUntil!==undefined&&b.validUntil!==null&&!validDate(b.validUntil))||(b.notes!==undefined&&(typeof b.notes!=='string'||b.notes.length>1000)))fail(422,'PROCUREMENT_QUOTE_VALIDATION','Provide an approved listing, positive offered quantity, valid price and delivery date.');
   const r=await transaction(async c=>{
-   const rfq=await c.query('SELECT * FROM procurement_rfqs WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[rfqQuote[1],auth.tenantId]);
+   const rfq=await c.query('SELECT *,expected_delivery_date::text AS expected_delivery_date FROM procurement_rfqs WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[rfqQuote[1],auth.tenantId]);
    if(!rfq.rowCount)fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
    if(rfq.rows[0].status!=='OPEN'||new Date(rfq.rows[0].quote_deadline)<=new Date())fail(409,'PROCUREMENT_RFQ_CLOSED','This quotation request is no longer accepting offers.');
    if(b.expectedDeliveryDate>String(rfq.rows[0].expected_delivery_date).slice(0,10))fail(422,'PROCUREMENT_QUOTE_DELIVERY_INVALID','The offered delivery date cannot be later than the RFQ delivery date.');
