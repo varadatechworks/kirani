@@ -46,3 +46,18 @@ test('database SSL verification defaults to strict and can be explicitly disable
     await Promise.all([strict.pool.end(), relaxed.pool.end()]);
   }
 });
+
+test('database pool applies the default connection limit and logs idle client errors safely', async () => {
+  const loaded = await loadPool({ DATABASE_URL: 'postgres://kirani:test@127.0.0.1:5432/kirani' });
+  const originalWrite = process.stderr.write;
+  let output = '';
+  process.stderr.write = function (chunk) { output += String(chunk); return true; };
+  try {
+    assert.equal(loaded.pool.options.max, 10);
+    loaded.pool.emit('error', new Error('idle client disconnected'));
+    assert.deepEqual(JSON.parse(output), { event: 'db_pool_error', message: 'idle client disconnected' });
+  } finally {
+    process.stderr.write = originalWrite;
+    await loaded.pool.end();
+  }
+});
