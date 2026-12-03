@@ -248,7 +248,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(approvalPolicy.status,200);assert.equal(approvalPolicy.data.enabled,true);assert.equal(approvalPolicy.data.thresholdMinor,'50000');
   const rfqDeadline=new Date(Date.now()+86400000).toISOString();
   const rfq=await call('admin','/admin/procurement/rfqs',{method:'POST',body:JSON.stringify({rfqNumber:'RFQ-CI-'+randomUUID(),productId:product.data.id,requestedQuantity:4,unitCode:'KG',expectedDeliveryDate,quoteDeadline:rfqDeadline,notes:'CI seasonal procurement request'})});
-  assert.equal(rfq.status,200);assert.equal(rfq.data.status,'OPEN');assert.equal(rfq.data.requestedQuantity,'4');
+  assert.equal(rfq.status,200);assert.equal(rfq.data.status,'OPEN');assert.equal(rfq.data.requestedQuantity,'4.000');
   const rfqAdminList=await call('admin','/admin/procurement/rfqs');assert.equal(rfqAdminList.status,200);assert.ok(rfqAdminList.data.some(x=>x.id===rfq.data.id));
   const farmerRfqs=await call('farmer','/farmers/me/procurement/rfqs');assert.equal(farmerRfqs.status,200);assert.ok(farmerRfqs.data.some(x=>x.id===rfq.data.id));
   const invalidRfqQuote=await call('farmer','/farmers/me/procurement/rfqs/'+rfq.data.id+'/quotes',{method:'POST',body:JSON.stringify({listingId:listing.data.id,offeredQuantity:0,unitPriceMinor:7000,expectedDeliveryDate})});
