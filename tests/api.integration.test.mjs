@@ -68,6 +68,8 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   for(let i=0;i<100;i++){try{const response=await fetch(base+'/health/ready');if(response.ok){ready=true;break}}catch{}await delay(100)}
   assert.equal(ready,true,'API server should become ready against PostgreSQL');
 
+  const homePage=await fetch(base+'/');assert.equal(homePage.status,200);assert.match(await homePage.text(),/Kirani/);
+  const manifestResponse=await fetch(base+'/manifest.webmanifest');assert.equal(manifestResponse.status,200);const manifest=await manifestResponse.json();assert.ok(manifest.name);
   const health=await fetch(base+'/health/live',{headers:{'x-correlation-id':'kirani-ci-health'}});
   assert.equal(health.status,200);
   assert.equal(health.headers.get('x-correlation-id'),'kirani-ci-health');
@@ -606,6 +608,21 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const crossTenantAddressDelete=await call('otherCustomer','/customers/me/addresses/'+address.data.id,{method:'DELETE'});assert.equal(crossTenantAddressDelete.status,404);
   const deletedAddress=await call('customer','/customers/me/addresses/'+address.data.id,{method:'DELETE'});assert.equal(deletedAddress.status,200);assert.equal(deletedAddress.data.archived,true);
   const addressesAfterDelete=await call('customer','/customers/me/addresses');assert.equal(addressesAfterDelete.status,200);assert.equal(addressesAfterDelete.data.length,0);
+  const currentCycle=await call('customer','/monthly-cycles/current');assert.equal(currentCycle.status,200);assert.ok(currentCycle.data?.id);
+  const adminCycles=await call('admin','/admin/monthly-cycles');assert.equal(adminCycles.status,200);assert.ok(adminCycles.data.some(x=>x.id===currentCycle.data.id));
+  const invalidCycle=await call('admin','/admin/monthly-cycles',{method:'POST',body:JSON.stringify({code:'BAD'})});assert.equal(invalidCycle.status,422);
+  const nextCycleStart=new Date(Date.now()+86400000).toISOString().slice(0,10);
+  const nextCycleEnd=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
+  const newCycle=await call('admin','/admin/monthly-cycles',{method:'POST',body:JSON.stringify({code:'CI-NEXT-'+randomUUID().slice(0,6),startsOn:nextCycleStart,deliveryFrom:nextCycleStart,deliveryTo:nextCycleEnd,cutoffAt:new Date(Date.now()+6*86400000).toISOString()})});assert.equal(newCycle.status,200);assert.equal(newCycle.data.status,'DRAFT');
+  const invalidOpenCycle=await call('admin','/admin/monthly-cycles/bad/open',{method:'POST',body:JSON.stringify({})});assert.equal(invalidOpenCycle.status,404);
+  const invalidCloseCycle=await call('admin','/admin/monthly-cycles/bad/close',{method:'POST',body:JSON.stringify({})});assert.equal(invalidCloseCycle.status,404);
+  const openWhileCurrent=await call('admin','/admin/monthly-cycles/'+newCycle.data.id+'/open',{method:'POST',body:JSON.stringify({})});assert.equal(openWhileCurrent.status,409);assert.equal(openWhileCurrent.error.code,'OPEN_CYCLE_EXISTS');
+  const closedCurrent=await call('admin','/admin/monthly-cycles/'+currentCycle.data.id+'/close',{method:'POST',body:JSON.stringify({})});assert.equal(closedCurrent.status,200);assert.equal(closedCurrent.data.status,'CLOSED');
+  const openedNext=await call('admin','/admin/monthly-cycles/'+newCycle.data.id+'/open',{method:'POST',body:JSON.stringify({})});assert.equal(openedNext.status,200);assert.equal(openedNext.data.status,'OPEN');
+  const currentAfterOpen=await call('customer','/monthly-cycles/current');assert.equal(currentAfterOpen.data.id,newCycle.data.id);
+  const closedNext=await call('admin','/admin/monthly-cycles/'+newCycle.data.id+'/close',{method:'POST',body:JSON.stringify({})});assert.equal(closedNext.status,200);assert.equal(closedNext.data.status,'CLOSED');
+  const repeatCloseCycle=await call('admin','/admin/monthly-cycles/'+newCycle.data.id+'/close',{method:'POST',body:JSON.stringify({})});assert.equal(repeatCloseCycle.status,409);assert.equal(repeatCloseCycle.error.code,'CYCLE_NOT_OPEN');
+  const reopenClosedCycle=await call('admin','/admin/monthly-cycles/'+newCycle.data.id+'/open',{method:'POST',body:JSON.stringify({})});assert.equal(reopenClosedCycle.status,409);assert.equal(reopenClosedCycle.error.code,'CYCLE_CANNOT_OPEN');
 
   // Authorization is resolved from current database membership, not stale JWT role claims.
   await pool.query('DELETE FROM user_roles WHERE user_id=$1 AND role_id=$2',[userIds.admin,roleIds.admin]);
