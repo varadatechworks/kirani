@@ -249,6 +249,11 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const rfqDeadline=new Date(Date.now()+86400000).toISOString();
   const rfq=await call('admin','/admin/procurement/rfqs',{method:'POST',body:JSON.stringify({rfqNumber:'RFQ-CI-'+randomUUID(),productId:product.data.id,requestedQuantity:4,unitCode:'KG',expectedDeliveryDate,quoteDeadline:rfqDeadline,notes:'CI seasonal procurement request'})});
   assert.equal(rfq.status,200);assert.equal(rfq.data.status,'OPEN');assert.equal(rfq.data.requestedQuantity,'4.000');
+  const duplicateRfq=await call('admin','/admin/procurement/rfqs',{method:'POST',body:JSON.stringify({rfqNumber:rfq.data.rfqNumber,productId:product.data.id,requestedQuantity:4,unitCode:'KG',expectedDeliveryDate,quoteDeadline:rfqDeadline})});
+  assert.equal(duplicateRfq.status,409);assert.equal(duplicateRfq.error.code,'PROCUREMENT_RFQ_NUMBER_CONFLICT');
+  const wrongRfqUnit=await call('admin','/admin/procurement/rfqs',{method:'POST',body:JSON.stringify({rfqNumber:'RFQ-UNIT-'+randomUUID(),productId:product.data.id,requestedQuantity:4,unitCode:'BOX',expectedDeliveryDate,quoteDeadline:rfqDeadline})});
+  assert.equal(wrongRfqUnit.status,422);assert.equal(wrongRfqUnit.error.code,'PROCUREMENT_RFQ_UNIT_MISMATCH');
+  const crossTenantRfqs=await call('otherAdmin','/admin/procurement/rfqs');assert.equal(crossTenantRfqs.status,200);assert.equal(crossTenantRfqs.data.length,0);
   const rfqAdminList=await call('admin','/admin/procurement/rfqs');assert.equal(rfqAdminList.status,200);assert.ok(rfqAdminList.data.some(x=>x.id===rfq.data.id));
   const farmerRfqs=await call('farmer','/farmers/me/procurement/rfqs');assert.equal(farmerRfqs.status,200);assert.ok(farmerRfqs.data.some(x=>x.id===rfq.data.id));
   const invalidRfqQuote=await call('farmer','/farmers/me/procurement/rfqs/'+rfq.data.id+'/quotes',{method:'POST',body:JSON.stringify({listingId:listing.data.id,offeredQuantity:0,unitPriceMinor:7000,expectedDeliveryDate})});
