@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS procurement_rfqs (
  created_at timestamptz NOT NULL DEFAULT now(),
  updated_at timestamptz NOT NULL DEFAULT now(),
  UNIQUE(tenant_id,rfq_number),
+ UNIQUE(tenant_id,id),
  CHECK(quote_deadline>created_at)
 );
 CREATE INDEX IF NOT EXISTS procurement_rfqs_open_idx
