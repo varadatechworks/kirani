@@ -244,7 +244,7 @@ export async function handleFarmerProcurementRoutes(ctx){
   const r=await transaction(async c=>{
    const rfq=await c.query('SELECT * FROM procurement_rfqs WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[rfqAward[1],auth.tenantId]);
    if(!rfq.rowCount)fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
-   if(rfq.rows[0].status!=='OPEN')fail(409,'PROCUREMENT_RFQ_CLOSED','Only an open RFQ can be awarded.');
+   if(rfq.rows[0].status!=='OPEN'||new Date(rfq.rows[0].quote_deadline)<=new Date())fail(409,'PROCUREMENT_RFQ_CLOSED','Only an open RFQ within its quotation deadline can be awarded.');
    const quote=await c.query("SELECT q.*,fl.available_quantity,fl.allocated_quantity,fl.unit_code,fl.status AS listing_status,fp.verification_status FROM procurement_rfq_quotes q JOIN farmer_listings fl ON fl.id=q.listing_id AND fl.tenant_id=q.tenant_id JOIN farmer_profiles fp ON fp.tenant_id=q.tenant_id AND fp.farmer_id=q.farmer_id WHERE q.id=$1 AND q.rfq_id=$2 AND q.tenant_id=$3 AND q.status='SUBMITTED' FOR UPDATE OF q,fl",[b.quoteId,rfqAward[1],auth.tenantId]);
    if(!quote.rowCount)fail(404,'PROCUREMENT_QUOTE_NOT_FOUND','The submitted quotation was not found.');
    const v=quote.rows[0],quantity=qtyMilli(v.offered_quantity),available=qtyMilli(v.available_quantity)-qtyMilli(v.allocated_quantity??0);
