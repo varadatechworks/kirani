@@ -10,7 +10,7 @@ test('UI feedback classifies authentication and authorization failures', () => {
 });
 
 test('UI feedback classifies validation and conflict responses as actionable', () => {
-  for (const status of [400, 409, 422]) {
+  for (const status of [400, 404, 409, 422]) {
     assert.deepEqual(classify({ status }), { state: 'action', label: 'Action needs attention' });
   }
 });
