@@ -426,7 +426,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(invalidTransfer.status,422);assert.equal(invalidTransfer.error.code,'INVENTORY_TRANSFER_INVALID');
   const transferReplay=await call('admin','/admin/inventory/transfers',{method:'POST',body:JSON.stringify({transferNumber:transfer.data.transferNumber,lotId,toLocationId:secondary.data.id,quantity:0.25,reason:'Replay same transfer number safely'})});
   assert.equal(transferReplay.status,200);assert.equal(transferReplay.data.replayed,true);assert.equal(transferReplay.data.id,transfer.data.id);
-  const unchangedLocationTransfer=await call('admin','/admin/inventory/transfers',{method:'POST',body:JSON.stringify({transferNumber:'TRF-SAME-'+randomUUID(),lotId,toLocationId:inventoryLots.data[0].locationId,quantity:0.25,reason:'Destination cannot equal source location'})});
+  const unchangedLocationTransfer=await call('admin','/admin/inventory/transfers',{method:'POST',body:JSON.stringify({transferNumber:'TRF-SAME-'+randomUUID(),lotId,toLocationId:locations.data.find(x=>x.code==='MAIN').id,quantity:0.25,reason:'Destination cannot equal source location'})});
   assert.equal(unchangedLocationTransfer.status,409);assert.equal(unchangedLocationTransfer.error.code,'INVENTORY_LOCATION_UNCHANGED');
   const invalidLedgerFilter=await call('admin','/admin/inventory/ledger?lotId=not-a-uuid');
   assert.equal(invalidLedgerFilter.status,422);assert.equal(invalidLedgerFilter.error.code,'INVENTORY_FILTER_INVALID');
