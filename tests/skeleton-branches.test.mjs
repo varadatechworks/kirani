@@ -57,7 +57,7 @@ test('billing rounds minor-unit taxes and rejects invalid or conflicting inputs'
   for (const [amount, rate] of [[-1, 100], [1.5, 100], [1, -1], [1, 100001]]) assert.throws(() => roundBasisPoints(amount, rate));
   const quote = calculateQuote({ tenantId: 'tenant-1', unitPriceMinor: 1000, quantity: 2, discountBps: 500, taxes: [{ tenantId: 'tenant-1', component: 'CGST', rateBps: 900 }, { tenantId: 'tenant-1', component: 'SGST', rateBps: 900 }] });
   assert.equal(quote.subtotalMinor, 2000);
-  assert.equal(quote.totalMinor, 2071);
+  assert.equal(quote.totalMinor, 2242);
   for (const input of [
     { tenantId: '', unitPriceMinor: 1 },
     { tenantId: 't', unitPriceMinor: -1 },
