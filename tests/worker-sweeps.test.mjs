@@ -163,3 +163,36 @@ test('notification email worker skips a non-callable transport and safely comple
   assert.equal(calls, 0);
   assert.equal(fixture.state.released, true);
 });
+
+test('inventory expiry worker commits cleanly when there are no expired reservations', async()=>{
+ const fixture=maintenancePool({reservations:[]});
+ assert.deepEqual(await runInventoryExpirySweep(fixture.pool),{expiredReservations:0,skipped:false});
+ assert.ok(fixture.state.queries.includes('BEGIN'));
+ assert.ok(fixture.state.queries.includes('COMMIT'));
+ assert.ok(!fixture.state.queries.includes('ROLLBACK'));
+ assert.equal(fixture.state.released,true);
+});
+
+test('inventory expiry worker safely handles reservations with no item rows', async()=>{
+ const fixture=maintenancePool({reservations:[{id:'reservation-empty',tenant_id:'tenant-1'}],items:[]});
+ assert.deepEqual(await runInventoryExpirySweep(fixture.pool),{expiredReservations:1,skipped:false});
+ assert.ok(fixture.state.queries.some(sql=>sql.includes("status='RELEASED'")));
+ assert.ok(fixture.state.queries.includes('COMMIT'));
+ assert.equal(fixture.state.released,true);
+});
+
+test('inventory expiry worker releases its client when advisory unlock fails', async()=>{
+ const fixture=maintenancePool();
+ const connect=fixture.pool.connect;
+ fixture.pool.connect=async()=>{
+  const client=await connect();
+  const query=client.query;
+  client.query=async(sql,...args)=>{
+   if(sql.includes('pg_advisory_unlock')) throw new Error('unlock unavailable');
+   return query(sql,...args);
+  };
+  return client;
+ };
+ assert.deepEqual(await runInventoryExpirySweep(fixture.pool),{expiredReservations:0,skipped:false});
+ assert.equal(fixture.state.released,true);
+});
