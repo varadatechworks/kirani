@@ -47,7 +47,7 @@ All authenticated API routes are under `/api/v1`. Send `Authorization: Bearer <a
 |---|---|
 | Session/catalogue/cycles | `GET /session/me`, `GET /catalogue/products`, `GET|POST /admin/monthly-cycles` |
 | Customer orders | `GET|POST /customers/me/addresses`, `POST /customers/me/orders/preview`, `POST /customers/me/orders`, `GET /customers/me/orders`, `GET /orders/:id` |
-| Farmer/procurement | `GET|PUT /farmers/me/profile`, `GET|POST /farmers/me/listings`, `POST /admin/procurement/orders`, `POST /admin/procurement/orders/:id/receipts` |
+| Farmer/procurement | `GET|PUT /farmers/me/profile`, `GET|POST /farmers/me/listings`, `POST /admin/procurement/orders`, `POST /admin/procurement/orders/:id/cancel`, `POST /admin/procurement/orders/:id/delivery-date`, `POST /admin/procurement/orders/:id/receipts` |
 | Inventory/quality | `GET /admin/inventory/lots`, `GET /admin/inventory/summary`, `POST /admin/inventory/reservations`, `POST /admin/inventory/adjustments`, `GET /admin/inventory/reconciliation`, `POST /admin/inventory/recalls` |
 | Processing/traceability | `POST /admin/processing/jobs`, `GET /mill/processing/jobs`, `POST /mill/processing/jobs/:id/stages`, `POST /admin/packing/packages`, public `GET /trace/:token` |
 | Delivery | `POST /admin/delivery/slots`, `POST /admin/delivery/assignments`, `GET /delivery/assignments`, `POST /delivery/assignments/:id/pod` |
