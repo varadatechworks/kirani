@@ -712,12 +712,29 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
 
 
 
-  const recall=await call('admin','/admin/inventory/recalls',{method:'POST',body:JSON.stringify({recallNumber:'RECALL-CI-'+randomUUID(),sourceLotId:sourceForMill.id,reason:'CI source contamination recall exercise'})});
+  const recallNumber='RECALL-CI-'+randomUUID();
+  const invalidRecall=await call('admin','/admin/inventory/recalls',{method:'POST',body:JSON.stringify({recallNumber:'X',sourceLotId:'bad',reason:'no'})});
+  assert.equal(invalidRecall.status,422);assert.equal(invalidRecall.error.code,'INVENTORY_RECALL_INVALID');
+  const recall=await call('admin','/admin/inventory/recalls',{method:'POST',body:JSON.stringify({recallNumber,sourceLotId:sourceForMill.id,reason:'CI source contamination recall exercise'})});
   assert.equal(recall.status,200);assert.equal(recall.data.status,'OPEN');assert.equal(recall.data.affectedPackages,1);assert.ok(recall.data.affectedLots>=3);
+  const recallReplay=await call('admin','/admin/inventory/recalls',{method:'POST',body:JSON.stringify({recallNumber,sourceLotId:sourceForMill.id,reason:'CI replay of same recall'})});
+  assert.equal(recallReplay.status,200);assert.equal(recallReplay.data.replayed,true);assert.equal(recallReplay.data.id,recall.data.id);
+  const recallNumberConflict=await call('admin','/admin/inventory/recalls',{method:'POST',body:JSON.stringify({recallNumber,sourceLotId:inventoryLots.data[0].id,reason:'Different source must conflict'})});
+  assert.equal(recallNumberConflict.status,409);assert.equal(recallNumberConflict.error.code,'INVENTORY_RECALL_NUMBER_CONFLICT');
+  const invalidQualityDecision=await call('admin','/admin/inventory/lots/'+sourceForMill.id+'/quality',{method:'POST',body:JSON.stringify({status:'INVALID',reason:'Invalid quality status'})});
+  assert.equal(invalidQualityDecision.status,422);assert.equal(invalidQualityDecision.error.code,'INVENTORY_QUALITY_DECISION_INVALID');
+  const malformedQualityLot=await call('admin','/admin/inventory/lots/bad/quality',{method:'POST',body:JSON.stringify({status:'AVAILABLE',reason:'Valid quality reason'})});
+  assert.equal(malformedQualityLot.status,404);
+  const recalledLotRelease=await call('admin','/admin/inventory/lots/'+sourceForMill.id+'/quality',{method:'POST',body:JSON.stringify({status:'AVAILABLE',reason:'Attempt to release recalled lot'})});
+  assert.equal(recalledLotRelease.status,409);assert.equal(recalledLotRelease.error.code,'INVENTORY_QUALITY_TRANSITION_INVALID');
   const recallRegister=await call('admin','/admin/inventory/recalls');assert.equal(recallRegister.status,200);assert.ok(recallRegister.data.some(x=>x.id===recall.data.id));
   const recalledTrace=await fetch(base+packed.data.tracePath);const recalledPayload=await recalledTrace.json();assert.equal(recalledPayload.data.status,'RECALLED');
+  const invalidRecallClose=await call('admin','/admin/inventory/recalls/'+recall.data.id+'/close',{method:'POST',body:JSON.stringify({reason:'no'})});
+  assert.equal(invalidRecallClose.status,422);assert.equal(invalidRecallClose.error.code,'INVENTORY_RECALL_CLOSE_REASON_REQUIRED');
   const recallClosed=await call('admin','/admin/inventory/recalls/'+recall.data.id+'/close',{method:'POST',body:JSON.stringify({reason:'CI recall investigation closed after trace validation'})});
   assert.equal(recallClosed.status,200);assert.equal(recallClosed.data.status,'CLOSED');
+  const duplicateRecallClose=await call('admin','/admin/inventory/recalls/'+recall.data.id+'/close',{method:'POST',body:JSON.stringify({reason:'CI duplicate closure must conflict'})});
+  assert.equal(duplicateRecallClose.status,409);assert.equal(duplicateRecallClose.error.code,'INVENTORY_RECALL_NOT_OPEN');
   const revokeTrace=await call('admin','/admin/packing/packages/'+packed.data.id+'/revoke-trace',{method:'POST',body:JSON.stringify({reason:'CI package trace revocation test'})});assert.equal(revokeTrace.status,200);assert.equal(revokeTrace.data.replayed,false);
   const revokedTrace=await fetch(base+packed.data.tracePath);assert.equal(revokedTrace.status,404);
   const revokedLabel=await call('admin','/admin/packing/packages/'+packed.data.id+'/label');assert.equal(revokedLabel.status,409);assert.equal(revokedLabel.error.code,'PACKAGE_TRACE_REVOKED');
