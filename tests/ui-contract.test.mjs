@@ -37,7 +37,7 @@ test('workspace API failures use shared accessible feedback and avoid native dia
   }
   assert.match(html,/id="apiState"[^>]*role="status"[^>]*aria-live="polite"/);
   assert.ok(!html.includes('prompt(')&&!html.includes('window.prompt(')&&!html.includes('confirm(')&&!html.includes('window.confirm('),'main dashboard must not use native browser dialogs');
-  assert.ok(!html.includes('const $=s=>document.querySelector(s), $=s=>'),'main dashboard selectors must not redeclare 
+  assert.ok(!html.includes('const $=s=>document.querySelector(s), $=s=>'),'main dashboard selectors must not redeclare $');
 });
 
 test('frontend calls tenant-scoped APIs and does not persist access tokens',()=>{
