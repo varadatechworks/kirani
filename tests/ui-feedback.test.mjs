@@ -39,3 +39,13 @@ test('dynamic workspace status regions are announced accessibly', () => {
     'aria-atomic': 'true'
   });
 });
+
+test('local permission and validation errors are not mislabeled as network failures', () => {
+  assert.deepEqual(classify(new Error('Location permission is required')), { state: 'action', label: 'Action needs attention' });
+  assert.deepEqual(classify(new Error('Connect the Kirani API first.')), { state: 'access', label: 'Access issue' });
+});
+
+test('shared dialog actions are exposed for workspace confirmations', () => {
+  assert.equal(typeof globalThis.KiraniUiFeedback.requestText, 'function');
+  assert.equal(typeof globalThis.KiraniUiFeedback.confirmAction, 'function');
+});
