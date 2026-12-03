@@ -243,7 +243,7 @@ export async function handleFarmerProcurementRoutes(ctx){
   requireRole(auth,'admin');if(!uuid.test(rfqCancel[1]))fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
   const b=await bodyJson(req);if(typeof b.reason!=='string'||b.reason.trim().length<3||b.reason.trim().length>500)fail(422,'PROCUREMENT_RFQ_CANCEL_INVALID','Provide a cancellation reason between 3 and 500 characters.');
   const r=await transaction(async c=>{
-   const q=await c.query('SELECT * FROM procurement_rfqs WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[rfqCancel[1],auth.tenantId]);
+   const q=await c.query('SELECT *,expected_delivery_date::text AS expected_delivery_date FROM procurement_rfqs WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[rfqCancel[1],auth.tenantId]);
    if(!q.rowCount)fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
    if(q.rows[0].status!=='OPEN')fail(409,'PROCUREMENT_RFQ_CLOSED','Only an open RFQ can be cancelled.');
    const u=await c.query("UPDATE procurement_rfqs SET status='CANCELLED',notes=concat_ws(E'\\n',notes,$1),updated_at=now() WHERE id=$2 AND tenant_id=$3 RETURNING *",[('Cancelled: '+b.reason.trim()),rfqCancel[1],auth.tenantId]);
