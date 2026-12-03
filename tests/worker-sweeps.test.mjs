@@ -196,3 +196,20 @@ test('inventory expiry worker releases its client when advisory unlock fails', a
  assert.deepEqual(await runInventoryExpirySweep(fixture.pool),{expiredReservations:0,skipped:false});
  assert.equal(fixture.state.released,true);
 });
+
+test('notification email worker tolerates advisory unlock failure and still releases the client',async()=>{
+ const fixture=notificationPool({jobs:[]});
+ const connect=fixture.pool.connect;
+ fixture.pool.connect=async()=>{
+  const client=await connect();
+  const query=client.query;
+  client.query=async(sql,...args)=>{
+   if(sql.includes('pg_advisory_unlock')) throw new Error('unlock unavailable');
+   return query(sql,...args);
+  };
+  return client;
+ };
+ const result=await runNotificationEmailSweep(fixture.pool,{apiKey:'key',from:'no-reply@example.test',fetchImpl:async()=>({ok:true,status:200,json:async()=>({id:'unused'})})});
+ assert.deepEqual(result,{sent:0,failed:0,skipped:false,claimed:0});
+ assert.equal(fixture.state.released,true);
+});
