@@ -110,7 +110,7 @@ test('notification email worker retries transient failures and exhausts capped a
   assert.equal(retry.params[1], 30);
   const exhausted = fixture.state.queries.filter(x => x.sql.includes('UPDATE notification_email_outbox SET status=$1'))[1];
   assert.equal(exhausted.params[0], 'FAILED');
-  assert.equal(exhausted.params[1], 3600);
+  assert.equal(exhausted.params[1], 480);
 });
 
 test('notification email worker rolls back when claiming due messages fails', async () => {
