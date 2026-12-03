@@ -177,6 +177,10 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(cancelPo.status,200);assert.equal(cancelPo.data.status,'ISSUED');
   const cancelledPo=await call('admin','/admin/procurement/orders/'+cancelPo.data.id+'/cancel',{method:'POST',body:JSON.stringify({reason:'Supplier harvest schedule changed'})});
   assert.equal(cancelledPo.status,200);assert.equal(cancelledPo.data.status,'CANCELLED');assert.equal(cancelledPo.data.responseNote,'Supplier harvest schedule changed');
+  const repeatCancellation=await call('admin','/admin/procurement/orders/'+cancelPo.data.id+'/cancel',{method:'POST',body:JSON.stringify({reason:'Duplicate cancellation attempt'})});
+  assert.equal(repeatCancellation.status,409);assert.equal(repeatCancellation.error.code,'PROCUREMENT_ORDER_STATE_CONFLICT');
+  const invalidCancellation=await call('admin','/admin/procurement/orders/'+cancelPo.data.id+'/cancel',{method:'POST',body:JSON.stringify({reason:'  '})});
+  assert.equal(invalidCancellation.status,422);assert.equal(invalidCancellation.error.code,'PROCUREMENT_CANCELLATION_REASON_REQUIRED');
   const allocationAfterCancel=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[listing.data.id])).rows[0].q;
   assert.equal(allocationAfterCancel,allocationBeforeCancel);
   const po=await call('admin','/admin/procurement/orders',{method:'POST',body:JSON.stringify({poNumber:'PO-CI-'+randomUUID(),farmerId:userIds.farmer,listingId:listing.data.id,quantity:10,unitPriceMinor:7000,expectedDeliveryDate})});
