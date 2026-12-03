@@ -71,8 +71,9 @@
         for (const input of inputs) {
           const config = Array.isArray(fields) ? fields.find(field => field.name === input.name) : null;
           if (!input.reportValidity()) return;
-          if (config?.minLength && input.value.trim().length < config.minLength) {
-            input.setCustomValidity('Enter at least ' + config.minLength + ' non-space characters.');
+          const minimumTrimmedLength = config?.minLength ?? (!Array.isArray(fields) ? minLength : 0);
+          if (minimumTrimmedLength && input.value.trim().length < minimumTrimmedLength) {
+            input.setCustomValidity('Enter at least ' + minimumTrimmedLength + ' non-space characters.');
             input.reportValidity();
             input.setCustomValidity('');
             return;

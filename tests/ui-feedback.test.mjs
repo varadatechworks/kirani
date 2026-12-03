@@ -79,3 +79,88 @@ test('shared dialog helpers fail safely when native dialog support is unavailabl
   assert.equal(await globalThis.KiraniUiFeedback.confirmAction({ title: 'Confirm' }), null);
   assert.equal(await globalThis.KiraniUiFeedback.requestFields({ title: 'Details', fields: [] }), null);
 });
+
+
+test('accessible dialogs validate trimmed input, collect fields, confirm and cancel', async () => {
+  const previousDocument = globalThis.document;
+  const previousDialog = globalThis.HTMLDialogElement;
+  const styles = new Map();
+  const dialogs = [];
+  class FakeInput {
+    constructor(name) { this.name = name; this.value = ''; this.customError = false; }
+    reportValidity() { return !this.customError; }
+    setCustomValidity(message) { this.customError = Boolean(message); }
+    focus() {}
+  }
+  class FakeForm {
+    handlers = {};
+    addEventListener(name, callback) { this.handlers[name] = callback; }
+  }
+  class FakeButton {
+    handlers = {};
+    addEventListener(name, callback) { this.handlers[name] = callback; }
+  }
+  class FakeDialog {
+    handlers = {};
+    constructor() { this.form = new FakeForm(); this.cancelButton = new FakeButton(); this.inputs = []; }
+    set innerHTML(value) {
+      this.html = value;
+      const names = [...value.matchAll(/name="([^"]+)"/g)].map(match => match[1]);
+      this.inputs = names.map(name => new FakeInput(name));
+    }
+    querySelector(selector) {
+      if (selector === 'form') return this.form;
+      if (selector === 'input') return this.inputs[0] || null;
+      if (selector === '[data-cancel]') return this.cancelButton;
+      return null;
+    }
+    querySelectorAll(selector) { return selector === 'input' ? this.inputs : []; }
+    addEventListener(name, callback) { this.handlers[name] = callback; }
+    showModal() { this.open = true; }
+    close() { this.open = false; }
+    remove() { this.removed = true; }
+  }
+  globalThis.HTMLDialogElement = class {};
+  globalThis.document = {
+    getElementById: id => styles.get(id) || null,
+    createElement: name => name === 'dialog' ? new FakeDialog() : { id: '', textContent: '' },
+    head: { append: style => styles.set(style.id, style) },
+    body: { append: dialog => dialogs.push(dialog) }
+  };
+  const submit = dialog => dialog.form.handlers.submit({ preventDefault() {} });
+  try {
+    const formPromise = globalThis.KiraniUiFeedback.requestFields({
+      title: '<Review>', description: 'Provide a reason',
+      fields: [
+        { name: 'reason', label: 'Reason', minLength: 3 },
+        { name: 'quantity', label: 'Quantity', type: 'number', min: '0.001', step: '0.001' }
+      ],
+      confirmLabel: 'Save'
+    });
+    const formDialog = dialogs.at(-1);
+    assert.ok(formDialog.html.includes('&lt;Review&gt;'));
+    assert.equal(styles.has('kiraniDialogStyles'), true);
+    formDialog.inputs[0].value = '   ';
+    formDialog.inputs[1].value = '2';
+    submit(formDialog);
+    assert.equal(formDialog.open, true, 'blank trimmed reason must keep the dialog open');
+    formDialog.inputs[0].value = 'Reviewed';
+    submit(formDialog);
+    assert.deepEqual(await formPromise, { reason: 'Reviewed', quantity: '2' });
+
+    const confirmPromise = globalThis.KiraniUiFeedback.confirmAction({ title: 'Confirm action' });
+    const confirmDialog = dialogs.at(-1);
+    submit(confirmDialog);
+    assert.equal(await confirmPromise, true);
+
+    const cancelPromise = globalThis.KiraniUiFeedback.requestText({ title: 'Enter note', label: 'Note', minLength: 3 });
+    const cancelDialog = dialogs.at(-1);
+    cancelDialog.cancelButton.handlers.click();
+    assert.equal(await cancelPromise, null);
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+    if (previousDialog === undefined) delete globalThis.HTMLDialogElement;
+    else globalThis.HTMLDialogElement = previousDialog;
+  }
+});
