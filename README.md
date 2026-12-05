@@ -66,7 +66,7 @@ All authenticated API routes are under `/api/v1`. Send `Authorization: Bearer <a
 
 ## Security controls and assessment
 
-Kirani's security control register, threat model, BuildPro parity assessment, verification evidence and remaining release gates are maintained in [docs/14-SECURITY-THREAT-MODEL-AND-CONTROLS.md](docs/14-SECURITY-THREAT-MODEL-AND-CONTROLS.md). Production startup now fails closed when required identity settings or verified PostgreSQL TLS are missing. Backend/mobile CI includes all-severity dependency audits and CodeQL analysis; first-run results must be reviewed before these controls are marked verified.
+Kirani's security control register, threat model, BuildPro parity assessment, verification evidence and remaining release gates are maintained in [docs/14-SECURITY-THREAT-MODEL-AND-CONTROLS.md](docs/14-SECURITY-THREAT-MODEL-AND-CONTROLS.md). Production startup now fails closed when required identity settings or verified PostgreSQL TLS are missing. Backend/mobile CI now enforces all-severity dependency audits (zero advisories observed in the latest green backend/mobile runs). CodeQL analysis has succeeded and uploaded SARIF; findings still require review in GitHub Code scanning. See the security register for exact evidence and remaining release gates.
 
 ## Production readiness still required
 
