@@ -98,7 +98,7 @@ Kirani does not currently expose a general user document upload workflow. BuildP
 2. Production database pool refuses to start if TLS is disabled or certificate verification is disabled.
 3. HTTP server request/header/keep-alive timeouts are explicitly bounded.
 4. Database pool error logging no longer emits raw driver error messages.
-5. Backend and mobile CI now run `npm audit --audit-level=high`.
+5. Backend and mobile CI now run `npm audit --audit-level=moderate`.
 6. CodeQL JavaScript analysis runs on branch/PR and weekly schedule.
 7. Automated tests cover production configuration acceptance/rejection and trusted-proxy policy.
 
@@ -107,9 +107,9 @@ Kirani does not currently expose a general user document upload workflow. BuildP
 | Gate | Required evidence | Current status |
 |---|---|---|
 | Production config fail-closed tests | `tests/security-config.test.mjs` green in CI | Added; CI pending |
-| Backend dependency audit | `npm audit --audit-level=high` green | Added; CI pending |
-| Mobile dependency audit | `npm audit --audit-level=high` green | Added; CI pending |
-| CodeQL | Successful CodeQL analysis with no unresolved high/critical findings | Workflow added; first run pending |
+| Backend dependency audit | `npm audit --audit-level=moderate` green | Added; CI pending |
+| Mobile dependency audit | `npm audit --audit-level=moderate` green | Added; CI pending |
+| CodeQL | Successful CodeQL analysis with no unresolved medium-or-higher security findings | Workflow added; first run pending |
 | PostgreSQL integration suite | Full `npm run check` green | Existing suite; rerun required after hardening |
 | Tenant/RBAC matrix | Negative test evidence for every resource family | Partial |
 | Production TLS/identity | Deployment config evidence, IdP/MFA and secret rotation | Not complete |
@@ -121,7 +121,7 @@ Run locally:
 
 ```bash
 npm install
-npm audit --audit-level=high
+npm audit --audit-level=moderate
 npm run migrate
 npm run check
 ```
