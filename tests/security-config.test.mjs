@@ -6,12 +6,12 @@ import { assertProductionSecurityConfig, productionSecurityConfigErrors } from '
 const validProduction = {
   NODE_ENV: 'production',
   AUTH_JWT_SECRET: 'randomized-prod-key-6d4f3b2a1c9e8f7d5a0b4c6e2f1a3d5c',
-  AUTH_ISSUER: 'https://identity.example.com/',
+  AUTH_ISSUER: 'https://identity.kirani.in/',
   AUTH_AUDIENCE: 'kirani-api',
   DATABASE_URL: 'postgresql://kirani:secret@db.kirani.internal:5432/kirani',
   DATABASE_SSL: 'true',
   DATABASE_SSL_REJECT_UNAUTHORIZED: 'true',
-  PUBLIC_APP_URL: 'https://kirani.example.in',
+  PUBLIC_APP_URL: 'https://kirani.in',
   API_RATE_LIMIT_PER_MINUTE: '120',
   API_RATE_WINDOW_MS: '60000'
 };
