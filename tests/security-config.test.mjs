@@ -7,6 +7,7 @@ const validProduction = {
   AUTH_JWT_SECRET: 'a-production-secret-with-at-least-32-bytes',
   AUTH_ISSUER: 'https://identity.example.com/',
   AUTH_AUDIENCE: 'kirani-api',
+  DATABASE_URL: 'postgresql://kirani:secret@db.example.com:5432/kirani',
   DATABASE_SSL: 'true',
   DATABASE_SSL_REJECT_UNAUTHORIZED: 'true',
   API_RATE_LIMIT_PER_MINUTE: '120',
@@ -18,6 +19,7 @@ test('production security config rejects missing identity and insecure database 
   assert.ok(errors.some(x => x.includes('AUTH_JWT_SECRET')));
   assert.ok(errors.some(x => x.includes('AUTH_ISSUER')));
   assert.ok(errors.some(x => x.includes('AUTH_AUDIENCE')));
+  assert.ok(errors.some(x => x.includes('DATABASE_URL is required')));
   assert.ok(errors.some(x => x.includes('DATABASE_SSL=true')));
   assert.ok(errors.some(x => x.includes('not permitted')));
   assert.throws(() => assertProductionSecurityConfig({ NODE_ENV: 'production' }), /Production security configuration is incomplete/);
@@ -36,4 +38,10 @@ test('production security config requires trusted proxy forwarding headers to be
 
 test('development and test environments keep local database and identity setup available', () => {
   assert.deepEqual(productionSecurityConfigErrors({ NODE_ENV: 'test', DATABASE_SSL: 'false' }), []);
+});
+
+test('production database URL rejects plaintext or unverified TLS modes', () => {
+  assert.ok(productionSecurityConfigErrors({ ...validProduction, DATABASE_URL: 'postgresql://user:pass@db.example.com/kirani?sslmode=disable' }).some(x => x.includes('sslmode must verify')));
+  assert.ok(productionSecurityConfigErrors({ ...validProduction, DATABASE_URL: 'postgresql://user:pass@db.example.com/kirani?sslmode=require' }).some(x => x.includes('sslmode must verify')));
+  assert.deepEqual(productionSecurityConfigErrors({ ...validProduction, DATABASE_URL: 'postgresql://user:pass@db.example.com/kirani?sslmode=verify-full' }), []);
 });
