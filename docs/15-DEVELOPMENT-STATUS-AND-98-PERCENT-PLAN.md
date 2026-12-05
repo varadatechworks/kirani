@@ -149,3 +149,10 @@ Added a bounded one-key rotation overlap to the API:
 - Added rotation and emergency-revocation steps to the operations runbook and security control register.
 
 **Verification status:** source and regression tests are committed; the CI run triggered by these commits must pass before this increment is marked verified. This does not replace managed OIDC, MFA, recovery or refresh-token rotation.
+
+
+## 9. Additional security increment — trusted proxy rate-limit identity
+
+The in-process rate limiter now trusts a forwarded client address only when proxy trust is enabled and `X-Forwarded-For` contains exactly one syntactically valid IPv4/IPv6 address. Comma-separated chains, hostnames and malformed values fall back to the TCP peer address. Regression tests cover spoofed chains, repeated client addresses through different proxy peers and invalid limiter configuration.
+
+This narrows a client-IP spoofing/rate-limit bypass path, but does not provide distributed quotas. A shared edge WAF/API gateway remains required for multi-instance production.
