@@ -12,5 +12,5 @@ export const pool = process.env.DATABASE_URL
   : null;
 
 if (pool) {
-  pool.on('error', error => process.stderr.write(JSON.stringify({ event: 'db_pool_error', message: error.message }) + '\n'));
+  pool.on('error', error => process.stderr.write(JSON.stringify({ event: 'db_pool_error', errorCode: error?.code ?? 'DB_POOL_ERROR', errorType: error?.name ?? 'Error' }) + '\n'));
 }
