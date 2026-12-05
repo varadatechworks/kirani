@@ -79,3 +79,11 @@ test('production config validates an optional previous JWT key used only for rot
   assert.ok(productionSecurityConfigErrors({...validProduction,AUTH_JWT_SECRET_PREVIOUS:validProduction.AUTH_JWT_SECRET}).some(x=>x.includes('must differ')));
   assert.deepEqual(productionSecurityConfigErrors({...validProduction,AUTH_JWT_SECRET_PREVIOUS:''}),[]);
 });
+
+test('production config bounds database statement and idle transaction timeouts',()=>{
+ assert.deepEqual(productionSecurityConfigErrors(validProduction),[]);
+ assert.ok(productionSecurityConfigErrors({...validProduction,DB_STATEMENT_TIMEOUT_MS:'999'}).some(x=>x.includes('DB_STATEMENT_TIMEOUT_MS')));
+ assert.ok(productionSecurityConfigErrors({...validProduction,DB_STATEMENT_TIMEOUT_MS:'120001'}).some(x=>x.includes('DB_STATEMENT_TIMEOUT_MS')));
+ assert.ok(productionSecurityConfigErrors({...validProduction,DB_IDLE_TRANSACTION_TIMEOUT_MS:'0'}).some(x=>x.includes('DB_IDLE_TRANSACTION_TIMEOUT_MS')));
+ assert.ok(productionSecurityConfigErrors({...validProduction,DB_IDLE_TRANSACTION_TIMEOUT_MS:'300001'}).some(x=>x.includes('DB_IDLE_TRANSACTION_TIMEOUT_MS')));
+});
