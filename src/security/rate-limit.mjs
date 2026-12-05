@@ -1,9 +1,21 @@
+import {isIP} from 'node:net';
+
 export function createRateLimiter({limit=120,windowMs=60_000,maxKeys=10_000,trustProxy=false}={}){
- if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(windowMs)||windowMs<1000||!Number.isSafeInteger(maxKeys)||maxKeys<100)throw new TypeError('Invalid rate limiter configuration');
+ if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(windowMs)||windowMs<1000||!Number.isSafeInteger(maxKeys)||maxKeys<100||typeof trustProxy!=='boolean')throw new TypeError('Invalid rate limiter configuration');
  const buckets=new Map();
+ function clientKey(req){
+  const remote=typeof req?.socket?.remoteAddress==='string'&&req.socket.remoteAddress.trim()?req.socket.remoteAddress.trim():'unknown';
+  if(!trustProxy)return remote;
+  // Production proxy policy must overwrite the header with exactly one validated
+  // client IP. Never trust a comma-separated chain or arbitrary forwarded value.
+  const forwarded=req?.headers?.['x-forwarded-for'];
+  if(typeof forwarded!=='string')return remote;
+  const candidate=forwarded.trim();
+  return candidate&&!candidate.includes(',')&&isIP(candidate)?candidate:remote;
+ }
  function consume(req,now=Date.now()){
-  const forwarded=trustProxy&&typeof req.headers?.['x-forwarded-for']==='string'?req.headers['x-forwarded-for'].split(',')[0].trim():null;
-  const key=forwarded||req.socket?.remoteAddress||'unknown';
+  if(!Number.isFinite(now))throw new TypeError('Rate limiter clock must be finite');
+  const key=clientKey(req);
   let bucket=buckets.get(key);
   if(!bucket||now-bucket.startedAt>=windowMs){bucket={startedAt:now,count:0};buckets.set(key,bucket);}
   if(bucket.count>=limit)return {allowed:false,limit,remaining:0,resetAt:bucket.startedAt+windowMs,retryAfterSeconds:Math.max(1,Math.ceil((bucket.startedAt+windowMs-now)/1000))};
