@@ -54,6 +54,8 @@ Suggested HTTP mapping: 400 malformed request; 401 unauthenticated; 403 unauthor
 | POST | /auth/register | Register customer/farmer/supplier |
 | POST | /auth/login | Authenticate |
 | POST | /auth/logout | Revoke current session |
+| POST | /session/revoke | Revoke current session immediately |
+| POST | /session/revoke-others | Revoke all other active sessions for the current user; preserve current session |
 | POST | /auth/mfa/challenge | Begin MFA challenge |
 | POST | /auth/mfa/verify | Verify MFA |
 | GET | /customers/me | Current customer profile |
