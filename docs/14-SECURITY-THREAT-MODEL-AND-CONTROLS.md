@@ -231,3 +231,18 @@ The following PostgreSQL-backed regression checks were added to `tests/api.integ
 - An administrator from a different tenant cannot decide another tenant's refund; the API returns `REFUND_NOT_FOUND`.
 
 These tests strengthen the existing cross-tenant procurement checks. They are not an exhaustive route/resource IDOR certification. The route-by-route tenant/role matrix, including customer, farmer, mill and delivery resources, remains an open acceptance gate.
+
+
+## 15. Operational security regression tests — 2026-12-05
+
+Additional tests in the latest verified CI run cover:
+- PostgreSQL pool defaults for statement, query and idle-in-transaction timeouts.
+- Explicit non-default timeout configuration and the expected query timeout margin.
+- Production pool refusal when database TLS is disabled.
+- Production pool refusal when TLS certificate verification is disabled.
+- Development token issuance refusal outside development, missing user/tenant identifiers and weak signing keys.
+- Tenant bootstrap required-input validation before any database connection attempt.
+
+Evidence: [Kirani CI #678](https://github.com/varadatechworks/kirani/actions/runs/47549810300) passed 114 tests with zero failures; `npm audit --audit-level=low` reported zero vulnerabilities. Aggregate coverage measured 96.62% lines, 82.91% branches and 96.64% functions. These aggregate figures include test files and are not a minimum security-coverage guarantee.
+
+The tests validate preflight guards and pool configuration; they do not prove live production TLS certificate behavior against the selected hosting provider. That remains a deployment verification task.
