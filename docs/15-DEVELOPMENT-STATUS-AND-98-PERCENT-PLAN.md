@@ -168,3 +168,23 @@ This improves session containment and expands authorization regression evidence.
 ## 11. Additional security increment — database resource bounds
 
 PostgreSQL pool configuration now applies a 15-second default statement timeout, a query timeout two seconds higher, a 30-second idle-in-transaction timeout and the existing five-second connection timeout. Production configuration validates safe bounds for the statement and idle-transaction settings. Added production configuration regression tests and documented the settings in `.env.example` and the operations runbook. These controls reduce long-running query and abandoned-transaction exhaustion risks; performance/load testing is still required to tune them for production workloads.
+
+
+## 7. Latest verification and governance snapshot — 2026-12-05
+
+The latest completed baseline run before the additional cross-tenant regression assertions was:
+- [Kirani CI #670](https://github.com/varadatechworks/kirani/actions/runs/47537382195): passed; 108 tests, 108 passed, zero failed; dependency audit passed; migrations and `npm run check` passed.
+- [CodeQL #82](https://github.com/varadatechworks/kirani/actions/runs/47537382188): completed successfully. This is analysis execution evidence, not a zero-alert or triage certificate.
+- The CI coverage report measured 97.05% line, 83.16% branch and 96.99% function coverage across the files included by Node's test coverage instrumentation. This is a diagnostic aggregate, not a contractual threshold or proof that every workflow is covered. In particular, the tenant bootstrap, development-token and migration scripts have materially lower line coverage and need focused tests before coverage is used as a release gate.
+
+A further security regression commit adds cross-tenant payment-history, payment-recording and refund-decision checks. Its CI and CodeQL runs must pass before that change is considered verified; the prior run above does not include it.
+
+The repository governance check also found `main` unprotected and no repository rulesets. This remains a production release blocker until an owner configures required reviews/status checks and verifies secret-scanning/push-protection settings. See the security control register for the owner-action checklist.
+
+### Immediate engineering queue
+
+1. Expand cross-tenant negative tests to each resource family and role, including customer, farmer, mill and delivery assignment ownership.
+2. Add focused test seams for the low-coverage operational scripts and migration failure/rollback paths.
+3. Establish measured, enforceable coverage thresholds only after the coverage baseline is stable; do not lower the threshold to hide untested critical paths.
+4. Complete a route inventory and trace each SRS FR/SEC/NFR to its owning route/module, tests and UAT evidence.
+5. Complete provider-dependent identity, payout, messaging, storage, monitoring and recovery controls only after the relevant provider and operating policy are confirmed.
