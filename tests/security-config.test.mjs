@@ -5,12 +5,13 @@ import { assertProductionSecurityConfig, productionSecurityConfigErrors } from '
 
 const validProduction = {
   NODE_ENV: 'production',
-  AUTH_JWT_SECRET: 'a-production-secret-with-at-least-32-bytes',
+  AUTH_JWT_SECRET: 'randomized-prod-key-6d4f3b2a1c9e8f7d5a0b4c6e2f1a3d5c',
   AUTH_ISSUER: 'https://identity.example.com/',
   AUTH_AUDIENCE: 'kirani-api',
-  DATABASE_URL: 'postgresql://kirani:secret@db.example.com:5432/kirani',
+  DATABASE_URL: 'postgresql://kirani:secret@db.kirani.internal:5432/kirani',
   DATABASE_SSL: 'true',
   DATABASE_SSL_REJECT_UNAUTHORIZED: 'true',
+  PUBLIC_APP_URL: 'https://kirani.example.in',
   API_RATE_LIMIT_PER_MINUTE: '120',
   API_RATE_WINDOW_MS: '60000'
 };
@@ -56,4 +57,10 @@ test('PostgreSQL pool refuses production startup without verified TLS', () => {
   const unverified = spawnSync(process.execPath, ['--input-type=module', '-e', source], { cwd: process.cwd(), env: { ...base, DATABASE_SSL: 'true', DATABASE_SSL_REJECT_UNAUTHORIZED: 'false' }, encoding: 'utf8' });
   assert.notEqual(unverified.status, 0);
   assert.match(unverified.stderr, /certificate verification cannot be disabled/);
+});
+
+test('production config rejects sample identity secrets and example origins', () => {
+  assert.ok(productionSecurityConfigErrors({ ...validProduction, AUTH_JWT_SECRET: 'replace-with-at-least-32-random-bytes' }).some(x => x.includes('not a placeholder')));
+  assert.ok(productionSecurityConfigErrors({ ...validProduction, AUTH_ISSUER: 'https://identity.example.com/' }).some(x => x.includes('example host')));
+  assert.ok(productionSecurityConfigErrors({ ...validProduction, PUBLIC_APP_URL: 'https://kirani.example.com' }).some(x => x.includes('example host')));
 });
