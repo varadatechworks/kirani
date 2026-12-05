@@ -196,3 +196,18 @@ Alerts must include service, environment, correlation ID, safe entity reference,
 - Review authentication failures, rate-limit events, payment webhook exceptions, recall events, worker failures and database readiness. Logs must use correlation IDs and must not contain tokens, secrets, full payment payloads or unnecessary personal data.
 - Do not enable user document uploads until private storage, malware scanning/quarantine, content validation, tenant authorization and signed retrieval are implemented and tested.
 - Record a dated backup restore drill, security test report, dependency audit result, CodeQL result and UAT approval in the release evidence pack.
+
+
+## 13. JWT signing-key rotation procedure
+
+Kirani supports one optional prior HS256 signing key for a bounded rotation overlap. Keep the active and prior values in the deployment secret manager; never commit real values.
+
+1. Generate a new cryptographically random active key of at least 32 bytes.
+2. Set `AUTH_JWT_SECRET` to the new key and `AUTH_JWT_SECRET_PREVIOUS` to the former active key.
+3. Roll out the same pair to every API instance. Do not run mixed configurations that cause instances to reject one another's valid tokens.
+4. Confirm newly issued tokens use the active key and that tokens signed by the previous key still pass signature verification while their persisted sessions remain active.
+5. Wait at least the maximum access-token TTL plus configured clock skew and deployment propagation time.
+6. Remove `AUTH_JWT_SECRET_PREVIOUS`, redeploy, and verify a token signed only by the retired key is rejected.
+7. For suspected compromise, do not wait for overlap expiry: remove the compromised key, revoke affected persisted sessions, rotate related credentials and follow the incident response checklist.
+
+The previous key is verification-only; new tokens must be signed with the active key. This is a controlled HS256 transition, not a replacement for a managed OIDC provider, MFA or refresh-token rotation.
