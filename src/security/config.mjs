@@ -36,7 +36,7 @@ export function productionSecurityConfigErrors(env = process.env) {
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535) errors.push('PORT must be an integer between 1 and 65535.');
   const maintenanceInterval = Number(env.KIRANI_MAINTENANCE_INTERVAL_MS ?? 60000);
   if (!Number.isSafeInteger(maintenanceInterval) || maintenanceInterval < 15000 || maintenanceInterval > 86400000) errors.push('KIRANI_MAINTENANCE_INTERVAL_MS must be an integer between 15000 and 86400000.');
-  const poolMax = Number(env.DB_POOL_MAX ?? 10);
+  const statementTimeout = Number(env.DB_STATEMENT_TIMEOUT_MS ?? 15000);\n  const idleTransactionTimeout = Number(env.DB_IDLE_TRANSACTION_TIMEOUT_MS ?? 30000);\n  if (!Number.isSafeInteger(statementTimeout) || statementTimeout < 1000 || statementTimeout > 120000) errors.push('DB_STATEMENT_TIMEOUT_MS must be an integer between 1000 and 120000.');\n  if (!Number.isSafeInteger(idleTransactionTimeout) || idleTransactionTimeout < 1000 || idleTransactionTimeout > 300000) errors.push('DB_IDLE_TRANSACTION_TIMEOUT_MS must be an integer between 1000 and 300000.');\n  const poolMax = Number(env.DB_POOL_MAX ?? 10);
   if (!Number.isSafeInteger(poolMax) || poolMax < 1 || poolMax > 100) errors.push('DB_POOL_MAX must be an integer between 1 and 100.');
   const limit = Number(env.API_RATE_LIMIT_PER_MINUTE ?? 120);
   const windowMs = Number(env.API_RATE_WINDOW_MS ?? 60_000);
