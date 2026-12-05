@@ -211,3 +211,8 @@ Kirani supports one optional prior HS256 signing key for a bounded rotation over
 7. For suspected compromise, do not wait for overlap expiry: remove the compromised key, revoke affected persisted sessions, rotate related credentials and follow the incident response checklist.
 
 The previous key is verification-only; new tokens must be signed with the active key. This is a controlled HS256 transition, not a replacement for a managed OIDC provider, MFA or refresh-token rotation.
+
+
+## 14. PostgreSQL timeout configuration
+
+Configure `DB_STATEMENT_TIMEOUT_MS` (default `15000`) and `DB_IDLE_TRANSACTION_TIMEOUT_MS` (default `30000`) in the deployment environment. Production startup validates the statement timeout in the 1,000–120,000 ms range and idle transaction timeout in the 1,000–300,000 ms range. The pool also uses a query timeout two seconds above the statement timeout and a five-second connection timeout. Observe query latency, timeout rates and lock waits before adjusting. Investigate and optimize slow queries rather than raising limits without evidence.
