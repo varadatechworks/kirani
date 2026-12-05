@@ -177,7 +177,7 @@ The latest completed baseline run before the additional cross-tenant regression 
 - [CodeQL #82](https://github.com/varadatechworks/kirani/actions/runs/47537382188): completed successfully. This is analysis execution evidence, not a zero-alert or triage certificate.
 - The CI coverage report measured 97.05% line, 83.16% branch and 96.99% function coverage across the files included by Node's test coverage instrumentation. This is a diagnostic aggregate, not a contractual threshold or proof that every workflow is covered. In particular, the tenant bootstrap, development-token and migration scripts have materially lower line coverage and need focused tests before coverage is used as a release gate.
 
-A further security regression commit adds cross-tenant payment-history, payment-recording and refund-decision checks. Its CI and CodeQL runs must pass before that change is considered verified; the prior run above does not include it.
+The follow-up security regression commit [Kirani CI #671](https://github.com/varadatechworks/kirani/actions/runs/47539050323) and [CodeQL #83](https://github.com/varadatechworks/kirani/actions/runs/47539050326) both passed. The suite remains at 108 tests with zero failures. Coverage was 97.05% line, 83.28% branch and 96.99% function. The new PostgreSQL-backed assertions verify cross-tenant payment-history isolation, rejection of cross-tenant payment recording and rejection of cross-tenant refund decisions.
 
 The repository governance check also found `main` unprotected and no repository rulesets. This remains a production release blocker until an owner configures required reviews/status checks and verifies secret-scanning/push-protection settings. See the security control register for the owner-action checklist.
 
