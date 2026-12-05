@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { assertProductionSecurityConfig, productionSecurityConfigErrors } from '../src/security/config.mjs';
+
+const validProduction = {
+  NODE_ENV: 'production',
+  AUTH_JWT_SECRET: 'a-production-secret-with-at-least-32-bytes',
+  AUTH_ISSUER: 'https://identity.example.com/',
+  AUTH_AUDIENCE: 'kirani-api',
+  DATABASE_SSL: 'true',
+  DATABASE_SSL_REJECT_UNAUTHORIZED: 'true',
+  API_RATE_LIMIT_PER_MINUTE: '120',
+  API_RATE_WINDOW_MS: '60000'
+};
+
+test('production security config rejects missing identity and insecure database settings', () => {
+  const errors = productionSecurityConfigErrors({ NODE_ENV: 'production', AUTH_JWT_SECRET: 'short', DATABASE_SSL: 'false', DATABASE_SSL_REJECT_UNAUTHORIZED: 'false' });
+  assert.ok(errors.some(x => x.includes('AUTH_JWT_SECRET')));
+  assert.ok(errors.some(x => x.includes('AUTH_ISSUER')));
+  assert.ok(errors.some(x => x.includes('AUTH_AUDIENCE')));
+  assert.ok(errors.some(x => x.includes('DATABASE_SSL=true')));
+  assert.ok(errors.some(x => x.includes('not permitted')));
+  assert.throws(() => assertProductionSecurityConfig({ NODE_ENV: 'production' }), /Production security configuration is incomplete/);
+});
+
+test('production security config accepts explicit HTTPS identity, TLS database and bounded rate limits', () => {
+  assert.deepEqual(productionSecurityConfigErrors(validProduction), []);
+  assert.equal(assertProductionSecurityConfig(validProduction), true);
+});
+
+test('production security config requires trusted proxy forwarding headers to be overwritten', () => {
+  const errors = productionSecurityConfigErrors({ ...validProduction, TRUST_PROXY: 'true' });
+  assert.ok(errors.some(x => x.includes('overwrite inbound')));
+  assert.deepEqual(productionSecurityConfigErrors({ ...validProduction, TRUST_PROXY: 'true', TRUST_PROXY_HEADER_POLICY: 'overwrite' }), []);
+});
+
+test('development and test environments keep local database and identity setup available', () => {
+  assert.deepEqual(productionSecurityConfigErrors({ NODE_ENV: 'test', DATABASE_SSL: 'false' }), []);
+});
