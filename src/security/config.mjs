@@ -15,7 +15,7 @@ export function productionSecurityConfigErrors(env = process.env) {
       const databaseUrl = new URL(env.DATABASE_URL);
       if (!['postgres:', 'postgresql:'].includes(databaseUrl.protocol)) errors.push('DATABASE_URL must use PostgreSQL.');
       const sslMode = databaseUrl.searchParams.get('sslmode');
-      if (sslMode && !['verify-ca', 'verify-full'].includes(sslMode)) errors.push('DATABASE_URL sslmode must verify the server certificate.');
+      if (sslMode && sslMode !== 'verify-full') errors.push('DATABASE_URL sslmode must verify the server certificate.');
     } catch { errors.push('DATABASE_URL must be a valid PostgreSQL URL.'); }
   }
   if (env.DATABASE_SSL !== 'true') errors.push('DATABASE_SSL=true is required.');
@@ -28,6 +28,10 @@ export function productionSecurityConfigErrors(env = process.env) {
     } catch { errors.push('PUBLIC_APP_URL must be a valid HTTPS URL.'); }
   }
   if (env.TRUST_PROXY === 'true' && env.TRUST_PROXY_HEADER_POLICY !== 'overwrite') errors.push('A trusted proxy must overwrite inbound X-Forwarded-* headers; set TRUST_PROXY_HEADER_POLICY=overwrite only after configuring the proxy.');
+  const port = Number(env.PORT ?? 3000);
+  if (!Number.isSafeInteger(port) || port < 1 || port > 65535) errors.push('PORT must be an integer between 1 and 65535.');
+  const maintenanceInterval = Number(env.KIRANI_MAINTENANCE_INTERVAL_MS ?? 60000);
+  if (!Number.isSafeInteger(maintenanceInterval) || maintenanceInterval < 15000 || maintenanceInterval > 86400000) errors.push('KIRANI_MAINTENANCE_INTERVAL_MS must be an integer between 15000 and 86400000.');
   const poolMax = Number(env.DB_POOL_MAX ?? 10);
   if (!Number.isSafeInteger(poolMax) || poolMax < 1 || poolMax > 100) errors.push('DB_POOL_MAX must be an integer between 1 and 100.');
   const limit = Number(env.API_RATE_LIMIT_PER_MINUTE ?? 120);
