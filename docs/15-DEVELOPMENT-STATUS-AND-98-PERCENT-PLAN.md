@@ -188,3 +188,10 @@ The repository governance check also found `main` unprotected and no repository 
 3. Establish measured, enforceable coverage thresholds only after the coverage baseline is stable; do not lower the threshold to hide untested critical paths.
 4. Complete a route inventory and trace each SRS FR/SEC/NFR to its owning route/module, tests and UAT evidence.
 5. Complete provider-dependent identity, payout, messaging, storage, monitoring and recovery controls only after the relevant provider and operating policy are confirmed.
+
+
+## 8. Operational security test expansion — 2026-12-05
+
+The latest implementation adds regression coverage for database timeout configuration, production database TLS enforcement, development-token preflight validation and tenant-bootstrap input validation. [Kirani CI #678](https://github.com/varadatechworks/kirani/actions/runs/47549810300) passed **114/114 tests**, zero failures, and dependency audit found zero vulnerabilities. Aggregate test coverage: **96.62% lines, 82.91% branches and 96.64% functions**.
+
+This improves the reliability of the operational security controls but does not close the remaining production release blockers. Managed IdP/MFA/recovery, exhaustive tenant-resource authorization matrix, owner-configured branch protection, external WAF/distributed rate limiting, production monitoring, verified backup restoration, independent penetration testing, load testing and UAT remain open. The feature branch has not been promoted to `main`.
