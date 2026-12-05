@@ -221,3 +221,13 @@ Required owner action before production release:
 - Verify secret scanning and push protection, Dependabot alerts/security updates, and organization/account MFA in repository settings.
 
 The current connected GitHub integration exposes repository reads and content/commit operations but not the owner-level administration controls needed to configure branch protection or security features. No claim is made that these settings have been enabled. Re-check them after an owner applies the policy.
+
+
+## 14. Cross-tenant finance regression evidence
+
+The following PostgreSQL-backed regression checks were added to `tests/api.integration.test.mjs` and passed in [Kirani CI #671](https://github.com/varadatechworks/kirani/actions/runs/47539050323), with [CodeQL #83](https://github.com/varadatechworks/kirani/actions/runs/47539050326) also passing:
+- An administrator from a different tenant receives no payment history for another tenant's order.
+- An administrator from a different tenant cannot record a payment against that order; the API returns the tenant-scoped `ORDER_NOT_FOUND` response.
+- An administrator from a different tenant cannot decide another tenant's refund; the API returns `REFUND_NOT_FOUND`.
+
+These tests strengthen the existing cross-tenant procurement checks. They are not an exhaustive route/resource IDOR certification. The route-by-route tenant/role matrix, including customer, farmer, mill and delivery resources, remains an open acceptance gate.
