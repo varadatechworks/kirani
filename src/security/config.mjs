@@ -5,7 +5,7 @@ export function productionSecurityConfigErrors(env = process.env) {
   if (typeof env.AUTH_ISSUER !== 'string' || !env.AUTH_ISSUER.trim()) errors.push('AUTH_ISSUER is required.');
   else {
     try { const issuerUrl = new URL(env.AUTH_ISSUER);
-      if (issuerUrl.protocol !== 'https:' || /(^|\.)example\.(com|org|net)$|\.test$/i.test(issuerUrl.hostname)) errors.push('AUTH_ISSUER must be a real HTTPS identity-provider URL, not an example host.'); }
+      if (issuerUrl.protocol !== 'https:' || /(^|\.)example(\.|$)|\.test$/i.test(issuerUrl.hostname)) errors.push('AUTH_ISSUER must be a real HTTPS identity-provider URL, not an example host.'); }
     catch { errors.push('AUTH_ISSUER must be a valid HTTPS URL.'); }
   }
   if (typeof env.AUTH_AUDIENCE !== 'string' || !env.AUTH_AUDIENCE.trim()) errors.push('AUTH_AUDIENCE is required.');
@@ -24,7 +24,7 @@ export function productionSecurityConfigErrors(env = process.env) {
   else {
     try {
       const publicUrl = new URL(env.PUBLIC_APP_URL);
-      if (publicUrl.protocol !== 'https:' || /(^|\.)example\.(com|org|net)$|\.test$/i.test(publicUrl.hostname)) errors.push('PUBLIC_APP_URL must be a real HTTPS application URL, not an example host.');
+      if (publicUrl.protocol !== 'https:' || /(^|\.)example(\.|$)|\.test$/i.test(publicUrl.hostname)) errors.push('PUBLIC_APP_URL must be a real HTTPS application URL, not an example host.');
     } catch { errors.push('PUBLIC_APP_URL must be a valid HTTPS URL.'); }
   }
   if (env.TRUST_PROXY === 'true' && env.TRUST_PROXY_HEADER_POLICY !== 'overwrite') errors.push('A trusted proxy must overwrite inbound X-Forwarded-* headers; set TRUST_PROXY_HEADER_POLICY=overwrite only after configuring the proxy.');
