@@ -107,6 +107,15 @@ async function route(req,res,cid){
     return send(res,{revoked:true,sessionId:revoked.id},cid);
   }
 
+  if(method==='POST'&&path==='/api/v1/session/revoke-others'){
+    const revoked=await transaction(async c=>{
+      const result=await c.query('UPDATE user_sessions SET revoked_at=now() WHERE tenant_id=$1 AND user_id=$2 AND id<>$3 AND revoked_at IS NULL AND expires_at>now() RETURNING id',[auth.tenantId,auth.userId,auth.sessionId]);
+      await audit(c,auth,cid,'sessions.other_sessions_revoked','user_session',auth.sessionId,{revokedCount:result.rowCount});
+      return result.rowCount;
+    });
+    return send(res,{revoked:true,revokedOtherSessions:revoked},cid);
+  }
+
   if(method==='GET'&&path==='/api/v1/admin/dashboard'){
     requireRole(auth,'admin');
     const [orders,farmers,listings,cycles,procurement]=await Promise.all([
