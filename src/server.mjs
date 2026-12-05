@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { pool } from './db/pool.mjs';
 import { bearerToken, verifyAccessToken } from './security/jwt.mjs';
 import { correlationId } from './shared/skeleton/observability.mjs';
+import { redact } from './shared/skeleton/audit.mjs';
 import { handleOrderRoutes } from './orders/routes.mjs';
 import { handleFarmerProcurementRoutes } from './procurement/routes.mjs';
 import { handleGoodsReceiptRoutes } from './receiving/routes.mjs';
@@ -46,7 +47,7 @@ const rawBody=async req=>{const chunks=[];let size=0;for await(const chunk of re
 const bodyJson=async req=>{if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))fail(415,'JSON_REQUIRED','Please submit this form as JSON.');const raw=(await rawBody(req)).toString('utf8');if(!raw)return {};let value;try{value=JSON.parse(raw);}catch{fail(400,'INVALID_JSON','Request body must be valid JSON.');}if(!value||typeof value!=='object'||Array.isArray(value))fail(400,'INVALID_JSON','Request body must be a JSON object.');return value;};
 const requireDb=()=>{if(!pool)fail(503,'DATABASE_NOT_CONFIGURED','Database connection is not configured.');return pool;};
 const requireRole=(auth,...roles)=>{if(!roles.some(role=>auth.roles.includes(role)))fail(403,'FORBIDDEN','Your account does not have access to this workspace.');};
-const audit=async(client,auth,cid,action,resource,resourceId,metadata={})=>{await client.query('INSERT INTO audit_events(tenant_id,actor_id,action,resource,resource_id,outcome,metadata,correlation_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[auth.tenantId,auth.userId,action,resource,String(resourceId??''),'success',JSON.stringify(metadata),cid]);};
+const audit=async(client,auth,cid,action,resource,resourceId,metadata={})=>{await client.query('INSERT INTO audit_events(tenant_id,actor_id,action,resource,resource_id,outcome,metadata,correlation_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[auth.tenantId,auth.userId,action,resource,String(resourceId??''),'success',JSON.stringify(redact(metadata)),cid]);};
 const transaction=async fn=>{const db=requireDb();const client=await db.connect();try{await client.query('BEGIN');const value=await fn(client);await client.query('COMMIT');return value;}catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}};
 const authenticate=async req=>{
   const token=bearerToken(req.headers.authorization);
