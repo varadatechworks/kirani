@@ -157,3 +157,22 @@ Repository owner/admin should verify these settings in GitHub:
 6. Use GitHub's private vulnerability reporting. See [SECURITY.md](../SECURITY.md).
 
 These owner-level controls cannot be changed or fully verified through the available repository connection in this task.
+
+
+## 9. Evidence reconciliation and JWT signing-key rotation
+
+The 2026-12-05 hardening runs supersede the earlier "first runs pending" wording in sections 2 and 5:
+- Backend dependency audit passed in [CI #629](https://github.com/varadatechworks/kirani/actions/runs/47535288993) with 103 tests passing and zero failures.
+- Mobile dependency audit passed in [Mobile CI #30](https://github.com/varadatechworks/kirani/actions/runs/47535014513), with Android/iOS Expo bundle exports succeeding.
+- CodeQL analysis completed and SARIF was uploaded in [CodeQL #45](https://github.com/varadatechworks/kirani/actions/runs/47535423695). **Alert triage remains open**; successful upload is not a zero-alert assertion.
+- Subsequent backend documentation/policy verification passed in [CI #635](https://github.com/varadatechworks/kirani/actions/runs/47535461154).
+
+The API now supports a bounded signing-key overlap for planned JWT secret rotation:
+- `AUTH_JWT_SECRET` is the active signing/verification key.
+- `AUTH_JWT_SECRET_PREVIOUS` is optional and accepts tokens signed by the immediately prior key during a controlled migration window.
+- Both keys must be at least 32 bytes; production configuration rejects placeholder, short or identical previous keys.
+- Verification evaluates each configured key using timing-safe signature comparison. No unbounded key list or client-selected key identifier is accepted.
+- Rotation procedure: provision a new random active key and set the previous key to the old active key in the secret manager; deploy to all instances consistently; allow the maximum access-token lifetime plus clock skew to elapse; then remove the previous key and verify old tokens are rejected. Persisted session revocation remains available for emergency invalidation.
+- Do not reuse this HS256 mechanism as a substitute for a managed OIDC identity provider or asymmetric key/JWKS validation. Production IdP integration, MFA, recovery and refresh-token rotation remain open.
+
+The module completion matrix in `docs/09-MODULE-COMPLETION-GATES.md` contains historical estimates. The reconciled current requirement-area status and delivery gates are in `docs/15-DEVELOPMENT-STATUS-AND-98-PERCENT-PLAN.md`.
