@@ -202,3 +202,8 @@ PostgreSQL integration coverage now:
 - Exercises admin-dashboard denial for farmer, customer, mill-operator and delivery-operator roles.
 
 This is an initial cross-role regression slice, not yet a complete route-by-route resource authorization matrix. The remaining matrix must cover all resource families, including read/export/update/delete and tenant boundary cases.
+
+
+## 12. Database execution time bounds
+
+The PostgreSQL pool now applies a configurable statement timeout (default 15 seconds), query timeout (statement timeout plus 2 seconds) and idle-in-transaction timeout (default 30 seconds), in addition to the existing 5-second connection timeout and bounded pool size. Production configuration validates statement timeout within 1–120 seconds and idle transaction timeout within 1–300 seconds. This reduces the risk that runaway statements or abandoned open transactions exhaust the pool or hold locks indefinitely. Tune these limits against measured query latency and workload before production; do not disable them to mask slow queries.
