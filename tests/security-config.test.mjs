@@ -8,7 +8,7 @@ const validProduction = {
   AUTH_JWT_SECRET: 'randomized-prod-key-6d4f3b2a1c9e8f7d5a0b4c6e2f1a3d5c',
   AUTH_ISSUER: 'https://identity.kirani.in/',
   AUTH_AUDIENCE: 'kirani-api',
-  DATABASE_URL: 'postgresql://kirani:secret@db.kirani.internal:5432/kirani',
+  DATABASE_URL: 'postgresql://kirani:secret@db.kirani.internal:5432/kirani?sslmode=verify-full',
   DATABASE_SSL: 'true',
   DATABASE_SSL_REJECT_UNAUTHORIZED: 'true',
   PUBLIC_APP_URL: 'https://kirani.in',
@@ -44,6 +44,7 @@ test('development and test environments keep local database and identity setup a
 
 test('production database URL rejects plaintext or unverified TLS modes', () => {
   assert.ok(productionSecurityConfigErrors({ ...validProduction, DATABASE_URL: 'postgresql://user:pass@db.example.com/kirani?sslmode=disable' }).some(x => x.includes('sslmode must verify')));
+  assert.ok(productionSecurityConfigErrors({ ...validProduction, DATABASE_URL: 'postgresql://user:pass@db.kirani.internal/kirani?sslmode=verify-ca' }).some(x => x.includes('sslmode must verify')));
   assert.ok(productionSecurityConfigErrors({ ...validProduction, DATABASE_URL: 'postgresql://user:pass@db.example.com/kirani?sslmode=require' }).some(x => x.includes('sslmode must verify')));
   assert.deepEqual(productionSecurityConfigErrors({ ...validProduction, DATABASE_URL: 'postgresql://user:pass@db.example.com/kirani?sslmode=verify-full' }), []);
 });
@@ -63,4 +64,10 @@ test('production config rejects sample identity secrets and example origins', ()
   assert.ok(productionSecurityConfigErrors({ ...validProduction, AUTH_JWT_SECRET: 'replace-with-at-least-32-random-bytes' }).some(x => x.includes('not a placeholder')));
   assert.ok(productionSecurityConfigErrors({ ...validProduction, AUTH_ISSUER: 'https://identity.example.com/' }).some(x => x.includes('example host')));
   assert.ok(productionSecurityConfigErrors({ ...validProduction, PUBLIC_APP_URL: 'https://kirani.example.com' }).some(x => x.includes('example host')));
+});
+
+test('production config bounds the HTTP port and maintenance interval', () => {
+  assert.ok(productionSecurityConfigErrors({ ...validProduction, PORT: '70000' }).some(x => x.includes('PORT must be')));
+  assert.ok(productionSecurityConfigErrors({ ...validProduction, KIRANI_MAINTENANCE_INTERVAL_MS: '1' }).some(x => x.includes('KIRANI_MAINTENANCE_INTERVAL_MS must be')));
+  assert.ok(productionSecurityConfigErrors({ ...validProduction, KIRANI_MAINTENANCE_INTERVAL_MS: '86400001' }).some(x => x.includes('KIRANI_MAINTENANCE_INTERVAL_MS must be')));
 });
