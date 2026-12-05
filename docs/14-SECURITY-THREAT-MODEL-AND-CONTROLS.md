@@ -1,0 +1,144 @@
+# Kirani Security Assessment, Threat Model and Control Register
+
+**Version:** 1.0  
+**Branch assessed:** `feat/phase-1-foundation`  
+**Assessment type:** Source/configuration review plus automated regression controls  
+**Status:** Hardening in progress; not a penetration-test report or production security certification
+
+## 1. Executive summary
+
+Kirani already contains meaningful application-layer controls: signed JWT verification, database-backed session revocation, live tenant/user/role checks, tenant-scoped queries, route-level role checks, parameterized PostgreSQL queries, transaction boundaries, idempotency on selected write workflows, a bounded API rate limiter, request-size limits, security response headers, audit events, and signed Razorpay webhook handling.
+
+This review adds fail-closed production configuration checks, mandatory verified TLS for production PostgreSQL connections, request timeouts, safer database error logging, dependency audit gates for backend and mobile CI, and scheduled CodeQL analysis.
+
+**Do not treat this branch as production-ready after these changes alone.** Production identity onboarding/MFA/recovery, distributed edge controls, external security testing, backup/restore evidence, operational monitoring and formal UAT remain open. CI must pass on the final hardening commit before the new controls are considered verified.
+
+## 2. BuildPro control parity
+
+BuildPro's established security work provides a useful baseline. The following comparison distinguishes reusable patterns from product-specific controls.
+
+| BuildPro security pattern | Kirani status | Assessment / action |
+|---|---|---|
+| JWT verification and negative tests | Implemented | Kirani verifies HS256 signatures with timing-safe comparison, expiry/not-before, issuer/audience when configured, and required identity claims. Production now requires issuer and audience. |
+| Persisted sessions and revocation | Implemented | Session ID is bound to user, tenant and SHA-256 token hash; expiry/revocation is checked against PostgreSQL on every API request. Current-session revoke is audited. |
+| Current RBAC and account status | Implemented | Roles are reloaded from tenant-scoped database membership; inactive users/tenants and users without roles are denied. Route handlers enforce roles. |
+| Password recovery / production identity lifecycle | Not implemented | Kirani has no production sign-in, OTP/MFA, recovery or refresh-token rotation. Integrate a managed IdP and complete recovery/session lifecycle before production. |
+| Rate limiting | Implemented, single instance | In-memory bounded per-IP limiter applies to API paths. Add shared gateway/WAF quotas for multi-instance deployment; trusted proxy must overwrite inbound forwarding headers. |
+| Private object storage and malware scanning (ClamAV) | Not applicable yet / not implemented | Kirani currently has no general document upload/storage workflow. Do not add public file uploads until private object storage, malware scanning/quarantine, MIME/content validation, size limits, authorization and signed retrieval are implemented and tested. |
+| Audit and operational observability | Partial | Correlation IDs, structured request errors and domain audit events exist. Add production metrics, alerting, retention controls and tamper-resistant audit export/retention. |
+| Backup, recovery and deployment runbooks | Documented / not yet evidenced | Backup/restore procedures are described, but a recent successful restore drill and monitoring evidence are required. |
+| CI security checks | Added in this change | Backend/mobile dependency audits and CodeQL workflow are added. Their first successful runs are pending; no clean result is claimed yet. |
+
+## 3. Threat model and controls
+
+### 3.1 Identity, authentication and session theft
+
+**Threats:** forged/expired token, algorithm confusion, stale role claims, stolen token replay after sign-out, suspended account access.
+
+**Existing controls:**
+- JWT header is restricted to HS256/JWT; signature is compared with `timingSafeEqual`.
+- Expiry, not-before, subject, tenant, issuer/audience (when supplied) and role-claim shape are checked.
+- Every API request checks current user status, tenant status, current role membership and persisted session state.
+- Session rows store a SHA-256 token hash, not the bearer token.
+- Revoked/expired sessions are denied; current-session revocation writes an audit event.
+
+**New production controls:** production startup requires a 32-byte-minimum JWT secret, HTTPS issuer, audience and verified database TLS. Configuration failures stop startup rather than silently weakening identity or transport security.
+
+**Remaining:** managed identity provider, MFA/step-up for privileged actions, invitation/OTP, recovery, refresh-token rotation, device/session management and key rotation/overlap procedure.
+
+### 3.2 Broken access control and cross-tenant IDOR
+
+**Threats:** customer/farmer/operator reading another tenant's records, changing resource IDs, privilege escalation, self-approval.
+
+**Controls:** tenant IDs are taken from the authenticated principal; route queries are parameterized and tenant-scoped; current roles are resolved from the database; route handlers enforce role checks; selected workflows enforce maker-checker separation; PostgreSQL integration tests include cross-tenant and role/account/tenant suspension scenarios.
+
+**Remaining:** expand a systematic resource-by-resource tenant/role matrix to every read, update, delete, export, trace, payment, refund, support and operator endpoint. Add independent authorization review and negative tests for each resource family.
+
+### 3.3 Injection, malformed input and resource exhaustion
+
+**Controls:** parameterized SQL; JSON content-type enforcement; JSON object-only request bodies; 1 MB request-body cap; bounded rate-limit key map; bounded pagination in key list endpoints; request, header and keep-alive timeouts; consistent error envelopes without raw SQL messages.
+
+**Remaining:** central schema validation for every route, explicit per-route body limits where smaller, pagination caps audit across every endpoint, load tests, database statement/lock timeouts and shared edge rate limits.
+
+### 3.4 Browser and transport security
+
+**Controls:** `nosniff`, `DENY` frame policy, `frame-ancestors 'none'`, strict referrer policy, restrictive permissions policy, same-origin resource policy, no-store responses, and HSTS when direct TLS or a trusted HTTPS proxy is detected. The app does not enable permissive CORS. Production PostgreSQL requires TLS with certificate verification enabled.
+
+**Proxy rule:** only set `TRUST_PROXY=true` when the reverse proxy strips/overwrites client-supplied `X-Forwarded-For` and `X-Forwarded-Proto` headers. Production configuration now also requires `TRUST_PROXY_HEADER_POLICY=overwrite` when this option is enabled. Never expose the application directly while trusting arbitrary forwarding headers.
+
+**Remaining:** validate the deployed edge TLS configuration, HSTS scope, CSP compatibility and proxy behavior. Current page CSP includes inline allowances for existing UI scripts/styles; plan nonce/hash-based CSP before broadening third-party integrations.
+
+### 3.5 Payment and webhook fraud
+
+**Controls:** Razorpay webhook reads raw request bytes, verifies HMAC-SHA256 with timing-safe comparison, records only a minimal payment payload, binds provider order to a Kirani intent, checks amount/currency, locks the intent/order transactionally, detects duplicate provider events/payments and prevents over-capture. Provider secrets are environment-only and are not returned to clients.
+
+**Remaining:** live merchant onboarding, secret rotation, provider certification, alerting/reconciliation of ignored webhook exceptions, automated refund API, and a documented manual reconciliation procedure. Never trust client-side checkout success as proof of payment.
+
+### 3.6 Files, documents and malware
+
+Kirani does not currently expose a general user document upload workflow. BuildPro's ClamAV/private-storage pattern is therefore not yet a Kirani implemented control. If document upload is introduced, release must be blocked until private object storage, allowlisted extensions and MIME/content sniffing, size limits, random object keys, malware scanning/quarantine, signed short-lived download URLs, tenant-scoped authorization, retention/deletion and malicious-file tests are delivered. Do not store uploads in the public web root.
+
+### 3.7 Secrets, data protection and logging
+
+**Controls:** `.env` and `.env.*` are ignored while `.env.example` is tracked; payment and email secrets are environment-configured; mobile access tokens use Expo SecureStore; API responses avoid stack traces; request errors log correlation ID, error code and error type.
+
+**New control:** database pool errors are logged by safe code/type metadata rather than raw driver messages, which may contain host or connection details.
+
+**Remaining:** managed secret store, rotation schedule and incident revocation, secret scanning in repository settings/CI, PII inventory and retention schedule, encryption-at-rest verification for managed DB/storage, log redaction review and deletion/export workflows.
+
+### 3.8 Availability and operations
+
+**Controls:** bounded in-process rate limiter, body cap, request timeouts, readiness/liveness endpoints, database connection timeout and background worker advisory locks.
+
+**Remaining:** distributed WAF/API limits, DDoS controls, multi-instance load tests, metrics/alerts, database backup and verified restore drill, incident response tabletop, worker queue monitoring and disaster-recovery objectives.
+
+## 4. Implemented hardening in this change
+
+1. Production security configuration validation: required strong JWT secret, HTTPS issuer, audience, PostgreSQL TLS, bounded rate-limit configuration, and explicit trusted-proxy header policy.
+2. Production database pool refuses to start if TLS is disabled or certificate verification is disabled.
+3. HTTP server request/header/keep-alive timeouts are explicitly bounded.
+4. Database pool error logging no longer emits raw driver error messages.
+5. Backend and mobile CI now run `npm audit --audit-level=high`.
+6. CodeQL JavaScript analysis runs on branch/PR and weekly schedule.
+7. Automated tests cover production configuration acceptance/rejection and trusted-proxy policy.
+
+## 5. Verification and release gates
+
+| Gate | Required evidence | Current status |
+|---|---|---|
+| Production config fail-closed tests | `tests/security-config.test.mjs` green in CI | Added; CI pending |
+| Backend dependency audit | `npm audit --audit-level=high` green | Added; CI pending |
+| Mobile dependency audit | `npm audit --audit-level=high` green | Added; CI pending |
+| CodeQL | Successful CodeQL analysis with no unresolved high/critical findings | Workflow added; first run pending |
+| PostgreSQL integration suite | Full `npm run check` green | Existing suite; rerun required after hardening |
+| Tenant/RBAC matrix | Negative test evidence for every resource family | Partial |
+| Production TLS/identity | Deployment config evidence, IdP/MFA and secret rotation | Not complete |
+| Penetration test | Independent report and remediation closure | Not started |
+| Backup/restore | Dated successful restore drill and RPO/RTO evidence | Not verified |
+| Browser/mobile security UAT | Device/browser test evidence and business sign-off | Not complete |
+
+Run locally:
+
+```bash
+npm install
+npm audit --audit-level=high
+npm run migrate
+npm run check
+```
+
+For production, set `NODE_ENV=production`, a unique random `AUTH_JWT_SECRET` of at least 32 bytes, HTTPS `AUTH_ISSUER`, non-empty `AUTH_AUDIENCE`, `DATABASE_SSL=true`, and leave `DATABASE_SSL_REJECT_UNAUTHORIZED=true`. If behind a trusted reverse proxy, configure it to overwrite forwarded headers and set `TRUST_PROXY=true` plus `TRUST_PROXY_HEADER_POLICY=overwrite`.
+
+## 6. Incident response checklist
+
+1. Identify environment, affected tenant/resource, first/last observed time and correlation IDs.
+2. Revoke affected persisted sessions and disable compromised user/service credentials.
+3. Rotate exposed secrets in the provider/secret manager; update deployment and verify old credentials are rejected.
+4. Preserve relevant audit, gateway-event and infrastructure logs without copying secrets/PII into tickets.
+5. Contain affected payment, inventory, recall or notification workflows; reconcile provider-side state before replay.
+6. Assess tenant/customer/farmer data exposure and follow applicable legal/contractual notification requirements.
+7. Patch, add a regression test, run dependency/static analysis and obtain review before redeploy.
+8. Record root cause, scope, timeline, recovery evidence and follow-up owners.
+
+## 7. Scope and limitations
+
+This is a source-level hardening assessment. It is not a certification against ISO 27001, SOC 2, PCI DSS, DPDP Act or any other standard; it does not replace a threat-model workshop, external penetration test, production configuration review, browser/device test or legal review. No security score or production-ready claim should be inferred from a passing CI run alone.
