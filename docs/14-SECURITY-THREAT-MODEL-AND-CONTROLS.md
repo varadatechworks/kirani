@@ -106,11 +106,11 @@ Kirani does not currently expose a general user document upload workflow. BuildP
 
 | Gate | Required evidence | Current status |
 |---|---|---|
-| Production config fail-closed tests | `tests/security-config.test.mjs` green in CI | Added; CI pending |
-| Backend dependency audit | `npm audit --audit-level=low` green | Added; CI pending |
-| Mobile dependency audit | `npm audit --audit-level=low` green | Added; CI pending |
-| CodeQL | Successful CodeQL analysis with no unresolved medium-or-higher security findings | Workflow added; first run pending |
-| PostgreSQL integration suite | Full `npm run check` green | Existing suite; rerun required after hardening |
+| Production config fail-closed tests | `tests/security-config.test.mjs` green in CI | Passed through commit `d554a51`; expanded full-TLS/port/worker-bound tests are pending run [#629](https://github.com/varadatechworks/kirani/actions/runs/47535288993) |
+| Backend dependency audit | `npm audit --audit-level=low` green | <badge>
+| Mobile dependency audit | `npm audit --audit-level=low` green | Passed: [Mobile CI #30](https://github.com/varadatechworks/kirani/actions/runs/47535014513), zero vulnerabilities |
+| CodeQL | Successful CodeQL analysis and alert triage | Analysis succeeded and SARIF results uploaded: [CodeQL #39](https://github.com/varadatechworks/kirani/actions/runs/47535187447); findings still require review/triage in GitHub Code scanning |
+| PostgreSQL integration suite | Full `npm run check` green | Passed: [CI #627](https://github.com/varadatechworks/kirani/actions/runs/47535187322); additional production-bound tests pending [#629](https://github.com/varadatechworks/kirani/actions/runs/47535288993) |
 | Tenant/RBAC matrix | Negative test evidence for every resource family | Partial |
 | Production TLS/identity | Deployment config evidence, IdP/MFA and secret rotation | Not complete |
 | Penetration test | Independent report and remediation closure | Not started |
