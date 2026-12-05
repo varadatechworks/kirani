@@ -18,5 +18,10 @@
     "react-native": "0.81.4",
     "expo-location": "~19.0.8"
   },
-  "devDependencies": {}
+  "devDependencies": {},
+  "overrides": {
+    "image-size": "^2.0.3",
+    "postcss": "^8.5.23",
+    "tar": "^8.0.2"
+  }
 }
