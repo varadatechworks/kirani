@@ -714,6 +714,8 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
 
   const orderPaymentHistory=await call('customer','/customers/me/orders/'+order.data.id+'/payments');
   assert.equal(orderPaymentHistory.status,200);assert.equal(orderPaymentHistory.data.length,1);const paymentRegister=await call('admin','/admin/payments');assert.equal(paymentRegister.status,200);assert.ok(paymentRegister.data.some(x=>x.orderId===order.data.id));
+  const crossTenantPaymentHistory=await call('otherAdmin','/admin/orders/'+order.data.id+'/payments');assert.equal(crossTenantPaymentHistory.status,200);assert.deepEqual(crossTenantPaymentHistory.data,[]);
+  const crossTenantPaymentRecord=await call('otherAdmin','/admin/orders/'+order.data.id+'/payments/record',{method:'POST',body:JSON.stringify({method:'UPI',externalReference:'CROSS-TENANT-'+randomUUID(),amountMinor:1,reason:'Must not record payment across tenants'})});assert.equal(crossTenantPaymentRecord.status,404);assert.equal(crossTenantPaymentRecord.error.code,'ORDER_NOT_FOUND');
   const gatewayConfig=await call('admin','/admin/payments/config');assert.equal(gatewayConfig.status,200);assert.equal(gatewayConfig.data.razorpayCheckoutConfigured,false);assert.equal(gatewayConfig.data.razorpayWebhookConfigured,true);
   const earned=await call('admin','/admin/loyalty/orders/'+order.data.id+'/earn',{method:'POST',body:JSON.stringify({})});
   assert.equal(earned.status,200);assert.equal(earned.data.status,'EARNED');assert.ok(BigInt(earned.data.pointsEarned)>0n);const earnedWallet=await call('customer','/customers/me/loyalty');assert.ok(earnedWallet.data.ledger.some(x=>x.policyVersion===1&&x.pointValuePaiseSnapshot===50));
@@ -759,6 +761,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const capturedForRefund=await pool.query("SELECT COALESCE(sum(pt.amount_minor),0)::text AS n FROM payment_transactions pt WHERE pt.tenant_id=$1 AND pt.order_id=$2",[tenant,secondOrder.data.id]);
   const overReservedRefund=await call('customer','/customers/me/refund-requests',{method:'POST',body:JSON.stringify({orderId:secondOrder.data.id,amountMinor:capturedForRefund.rows[0].n,reason:'Pending refund requests must reserve captured balance'})});
   assert.equal(overReservedRefund.status,409);assert.equal(overReservedRefund.error.code,'REFUND_EXCEEDS_CAPTURED');
+  const crossTenantRefundDecision=await call('otherAdmin','/admin/refunds/'+refundRequest.data.id+'/decision',{method:'POST',body:JSON.stringify({decision:'APPROVE',reason:'Cross-tenant refund decision must be denied'})});assert.equal(crossTenantRefundDecision.status,404);assert.equal(crossTenantRefundDecision.error.code,'REFUND_NOT_FOUND');
   const refundDecision=await call('admin','/admin/refunds/'+refundRequest.data.id+'/decision',{method:'POST',body:JSON.stringify({decision:'APPROVE',reason:'Refund evidence verified'})});
   assert.equal(refundDecision.status,200);assert.equal(refundDecision.data.status,'APPROVED');
   const refundProcessed=await call('admin','/admin/refunds/'+refundRequest.data.id+'/record-processed',{method:'POST',body:JSON.stringify({externalReference:'REFUND-CI-'+randomUUID(),reason:'Refund externally completed and reconciled'})});
