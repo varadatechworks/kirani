@@ -176,3 +176,16 @@ The API now supports a bounded signing-key overlap for planned JWT secret rotati
 - Do not reuse this HS256 mechanism as a substitute for a managed OIDC identity provider or asymmetric key/JWKS validation. Production IdP integration, MFA, recovery and refresh-token rotation remain open.
 
 The module completion matrix in `docs/09-MODULE-COMPLETION-GATES.md` contains historical estimates. The reconciled current requirement-area status and delivery gates are in `docs/15-DEVELOPMENT-STATUS-AND-98-PERCENT-PLAN.md`.
+
+
+## 10. Trusted-proxy rate-limit identity hardening
+
+The in-process API limiter now accepts `X-Forwarded-For` as the client key only when all of the following are true:
+- `TRUST_PROXY=true` is explicitly configured.
+- The header contains exactly one address (comma-separated proxy chains are rejected).
+- The value is a syntactically valid IPv4 or IPv6 address.
+- Otherwise, the limiter falls back to the TCP peer address.
+
+This complements the production requirement that the edge proxy overwrite inbound forwarding headers. It reduces rate-limit bypass from spoofed, malformed or client-appended forwarding chains. Regression tests cover valid single-address forwarding, repeated-client throttling across proxy peers, malformed/hostname values, comma-separated chains and invalid configuration.
+
+This remains an in-process limiter: it does not coordinate counters across multiple API instances and is not a substitute for a shared gateway/WAF quota. The edge proxy must still be configured and independently verified.
