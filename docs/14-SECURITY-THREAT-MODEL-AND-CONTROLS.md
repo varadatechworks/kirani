@@ -207,3 +207,17 @@ This is an initial cross-role regression slice, not yet a complete route-by-rout
 ## 12. Database execution time bounds
 
 The PostgreSQL pool now applies a configurable statement timeout (default 15 seconds), query timeout (statement timeout plus 2 seconds) and idle-in-transaction timeout (default 30 seconds), in addition to the existing 5-second connection timeout and bounded pool size. Production configuration validates statement timeout within 1–120 seconds and idle transaction timeout within 1–300 seconds. This reduces the risk that runaway statements or abandoned open transactions exhaust the pool or hold locks indefinitely. Tune these limits against measured query latency and workload before production; do not disable them to mask slow queries.
+
+
+## 13. Repository protection snapshot — 2026-12-05
+
+The connected GitHub read-only inspection confirmed that the `main` branch currently reports `protected: false` and the repository has no active repository rulesets. This is a release-blocking governance gap: successful CI and CodeQL runs do not prevent an unreviewed or failing change from being pushed or merged to the production branch.
+
+Required owner action before production release:
+- Enable a ruleset or branch protection for `main`.
+- Require pull requests, at least one independent approval where staffing permits, and the Kirani CI plus CodeQL status checks.
+- Require conversation resolution and prevent force pushes and branch deletion.
+- Restrict bypass actors to a documented emergency group; audit bypass use.
+- Verify secret scanning and push protection, Dependabot alerts/security updates, and organization/account MFA in repository settings.
+
+The current connected GitHub integration exposes repository reads and content/commit operations but not the owner-level administration controls needed to configure branch protection or security features. No claim is made that these settings have been enabled. Re-check them after an owner applies the policy.
