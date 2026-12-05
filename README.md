@@ -64,6 +64,10 @@ All authenticated API routes are under `/api/v1`. Send `Authorization: Bearer <a
 - CI uses a disposable PostgreSQL service. It does not run production provider calls or UAT.
 - Current completion estimates and remaining gates are tracked in [docs/09-MODULE-COMPLETION-GATES.md](docs/09-MODULE-COMPLETION-GATES.md).
 
+## Current development status
+
+The reconciled requirement-area status, latest CI evidence, BuildPro security parity, remaining blockers and evidence-based 98% delivery plan are maintained in [docs/15-DEVELOPMENT-STATUS-AND-98-PERCENT-PLAN.md](docs/15-DEVELOPMENT-STATUS-AND-98-PERCENT-PLAN.md). This supersedes stale statements that dependency audits and CodeQL execution are still pending; alert triage and production security gates remain open.
+
 ## Security controls and assessment
 
 Kirani's security control register, threat model, BuildPro parity assessment, verification evidence and remaining release gates are maintained in [docs/14-SECURITY-THREAT-MODEL-AND-CONTROLS.md](docs/14-SECURITY-THREAT-MODEL-AND-CONTROLS.md). Production startup now fails closed when required identity settings or verified PostgreSQL TLS are missing. Backend/mobile CI now enforces all-severity dependency audits (zero advisories observed in the latest green backend/mobile runs). CodeQL analysis has succeeded and uploaded SARIF; findings still require review in GitHub Code scanning. See the security register for exact evidence and remaining release gates.
