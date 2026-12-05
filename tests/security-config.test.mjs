@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { assertProductionSecurityConfig, productionSecurityConfigErrors } from '../src/security/config.mjs';
 
 const validProduction = {
@@ -44,4 +45,15 @@ test('production database URL rejects plaintext or unverified TLS modes', () => 
   assert.ok(productionSecurityConfigErrors({ ...validProduction, DATABASE_URL: 'postgresql://user:pass@db.example.com/kirani?sslmode=disable' }).some(x => x.includes('sslmode must verify')));
   assert.ok(productionSecurityConfigErrors({ ...validProduction, DATABASE_URL: 'postgresql://user:pass@db.example.com/kirani?sslmode=require' }).some(x => x.includes('sslmode must verify')));
   assert.deepEqual(productionSecurityConfigErrors({ ...validProduction, DATABASE_URL: 'postgresql://user:pass@db.example.com/kirani?sslmode=verify-full' }), []);
+});
+
+test('PostgreSQL pool refuses production startup without verified TLS', () => {
+  const source = "await import('./src/db/pool.mjs')";
+  const base = { ...process.env, NODE_ENV: 'production', DATABASE_URL: 'postgresql://user:pass@db.example.com/kirani' };
+  const disabled = spawnSync(process.execPath, ['--input-type=module', '-e', source], { cwd: process.cwd(), env: { ...base, DATABASE_SSL: 'false' }, encoding: 'utf8' });
+  assert.notEqual(disabled.status, 0);
+  assert.match(disabled.stderr, /Production database connections require DATABASE_SSL=true/);
+  const unverified = spawnSync(process.execPath, ['--input-type=module', '-e', source], { cwd: process.cwd(), env: { ...base, DATABASE_SSL: 'true', DATABASE_SSL_REJECT_UNAUTHORIZED: 'false' }, encoding: 'utf8' });
+  assert.notEqual(unverified.status, 0);
+  assert.match(unverified.stderr, /certificate verification cannot be disabled/);
 });
