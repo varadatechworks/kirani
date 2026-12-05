@@ -53,7 +53,7 @@ const authenticate=async req=>{
   const token=bearerToken(req.headers.authorization);
   if(!token)fail(401,'AUTH_REQUIRED','Please sign in to continue.');
   let claims;
-  try{claims=verifyAccessToken(token,{secret:process.env.AUTH_JWT_SECRET,issuer:process.env.AUTH_ISSUER,audience:process.env.AUTH_AUDIENCE});}
+  try{claims=verifyAccessToken(token,{secrets:[process.env.AUTH_JWT_SECRET,process.env.AUTH_JWT_SECRET_PREVIOUS].filter(Boolean),issuer:process.env.AUTH_ISSUER,audience:process.env.AUTH_AUDIENCE});}
   catch{fail(401,'AUTH_INVALID','Your sign-in token is invalid or expired.');}
   if(!claims.sessionId)fail(401,'SESSION_REQUIRED','Your sign-in session is missing. Please sign in again.');
   const db=requireDb();
