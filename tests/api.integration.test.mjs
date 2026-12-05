@@ -55,6 +55,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   tokens.revokedAdmin=token('admin');
   tokens.revokeAdmin=token('admin');
   tokens.expiredAdmin=token('admin');
+  tokens.adminOtherSession=token('admin');
   for(const value of Object.values(tokens)){
     const claims=JSON.parse(Buffer.from(value.split('.')[1],'base64url').toString('utf8'));
     await pool.query('INSERT INTO user_sessions(id,tenant_id,user_id,token_hash,expires_at) VALUES($1,$2,$3,$4,to_timestamp($5))',[claims.sid,claims.tenant_id,claims.sub,createHash('sha256').update(value).digest('hex'),claims.exp]);
@@ -866,4 +867,23 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const unavailableEndpoint=await call('customer','/no-such-workflow');assert.equal(unavailableEndpoint.status,404);assert.equal(unavailableEndpoint.error.code,'ENDPOINT_NOT_FOUND');
   const forbidden=await call('customer','/admin/dashboard');
   assert.equal(forbidden.status,403);
+
+  // Resource-family authorization smoke matrix: non-admin workspace roles cannot
+  // access the admin dashboard, even with a valid session and tenant membership.
+  for(const role of ['farmer','customer','mill_operator','delivery_operator']){
+    const denied=await call(role,'/admin/dashboard');
+    assert.equal(denied.status,403,role+' must be denied admin dashboard access');
+    assert.equal(denied.error.code,'FORBIDDEN');
+  }
+
+  // Users can revoke every other active session without invalidating this session.
+  const revokeOthers=await call('admin','/session/revoke-others',{method:'POST'});
+  assert.equal(revokeOthers.status,200);
+  assert.equal(revokeOthers.data.revoked,true);
+  assert.ok(revokeOthers.data.revokedOtherSessions>=1);
+  const retainedSession=await call('admin','/session/me');
+  assert.equal(retainedSession.status,200);
+  const revokedOtherSession=await call('adminOtherSession','/session/me');
+  assert.equal(revokedOtherSession.status,401);
+  assert.equal(revokedOtherSession.error.code,'SESSION_REVOKED');
 });
