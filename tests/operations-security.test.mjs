@@ -50,7 +50,7 @@ test('development token issuer rejects weak signing secrets before database acce
 test('tenant bootstrap validates required input before attempting database access', () => {
   const result = run('scripts/bootstrap-tenant.mjs', {
     NODE_ENV: 'test',
-    DATABASE_URL: '',
+    DATABASE_URL: 'postgresql://user:pass@127.0.0.1:5432/kirani',
     BOOTSTRAP_TENANT_NAME: '',
     BOOTSTRAP_ADMIN_EMAIL: '',
     BOOTSTRAP_ADMIN_NAME: ''
