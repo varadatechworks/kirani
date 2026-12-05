@@ -156,3 +156,10 @@ Added a bounded one-key rotation overlap to the API:
 The in-process rate limiter now trusts a forwarded client address only when proxy trust is enabled and `X-Forwarded-For` contains exactly one syntactically valid IPv4/IPv6 address. Comma-separated chains, hostnames and malformed values fall back to the TCP peer address. Regression tests cover spoofed chains, repeated client addresses through different proxy peers and invalid limiter configuration.
 
 This narrows a client-IP spoofing/rate-limit bypass path, but does not provide distributed quotas. A shared edge WAF/API gateway remains required for multi-instance production.
+
+
+## 10. Additional security increment — session containment and role-negative tests
+
+Added `POST /api/v1/session/revoke-others`. A signed-in user can revoke all other active sessions for that same user and tenant while retaining the current session. The action is transactional and audited. PostgreSQL integration coverage verifies a second session is rejected after revocation while the initiating session remains valid. Added role-negative dashboard tests for farmer, customer, mill operator and delivery operator.
+
+This improves session containment and expands authorization regression evidence. It is not password recovery, MFA, or refresh-token rotation, and the role checks remain a starting slice rather than a complete endpoint/resource matrix.
