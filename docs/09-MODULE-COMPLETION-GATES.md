@@ -99,7 +99,7 @@ Updated after inventory, processing, traceability, delivery, loyalty, engagement
 | Loyalty wallet and conversion | 92% | 88% | 92% | Effective-dated conversion, immutable point-value snapshots, expiry-aware point lots, FEFO redemption, expiry sweep and one-level direct referrals; refund clawback/debt and deeper effective-date scenarios remain |
 | Notifications and support | 90% | 84% | 90% | Opt-in email outbox, Resend worker with retry/backoff, masked delivery register, admin broadcast UI and in-app inbox; SMS/WhatsApp, template management, SLA/escalation, campaigns and delivery receipts remain |
 | Reports and analytics | 75% | 70% | 80% | Operations, finance reconciliation and traceability/quality aggregates; date filters, drill-down, exports, scheduled snapshots and source-ledger cross-checks remain |
-| Audit, privacy and production security | 60% | 50% | 60% | Tenant/role checks, append-only ledgers, correlation/audit events, bounded per-IP API rate limit and security response headers; distributed gateway limits, threat modelling, PII retention/redaction, MFA, secret rotation and penetration testing remain |
+| Audit, privacy and production security | 60% | 50% | 60% | Core tenant/role/session controls, bounded per-IP rate limit, request limits/timeouts, security headers, signed webhook verification and production TLS/config fail-closed checks; CI dependency audit and CodeQL added but first runs pending. Distributed gateway limits, MFA/IdP, secret rotation, PII retention, restore evidence and penetration testing remain |
 | Localization and accessibility | 35% | 30% | 25% | Complete Kannada translations, locale coverage, keyboard/screen-reader and accessibility testing |
 | Native Android/iOS applications | 10% | 85% | 74% | Expo Android/iOS shell, secure token storage, customer address management/order preview/placement, catalogue/recurring basket/orders, admin overview, farmer profile and PO response, mill job accept/material receipt/stage history and stage/QC entry/completion, delivery assignment list/detail, foreground GPS route start and item-level POD; production sign-in/OTP/MFA, payment gateway, push/deep links, device tests, app signing and store release remain |
 | Deployment and operations | 50% | 30% | 40% | Production hosting/identity/provider setup, backups/restore drill, monitoring, load test and rollback runbook |
@@ -225,3 +225,8 @@ Implemented on `feat/phase-1-foundation`:
 - PostgreSQL integration tests cover current-session revocation and expiry of a persisted session; backend and Expo Android/iOS bundle CI passed for commit `7179a31` (runs `45886732312` and `45886732326`).
 
 Production sign-in, OTP/MFA, account recovery, refresh-token rotation and provider onboarding remain release blockers. These session changes do not constitute a complete production identity system.
+
+
+## Security hardening change
+
+The source-level security register and BuildPro comparison are maintained in [14-SECURITY-THREAT-MODEL-AND-CONTROLS.md](14-SECURITY-THREAT-MODEL-AND-CONTROLS.md). Production config/TLS enforcement, request timeouts and safe DB error logging have been added. Dependency audit and CodeQL workflows are configured; do not upgrade the security completion row until those workflows pass and deployment/UAT evidence is attached. The security percentages above are unchanged pending that evidence.
