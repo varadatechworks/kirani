@@ -136,3 +136,16 @@ The final 2% must not include unresolved critical/high security findings, data-l
 5. Complete deployment observability, backup/restore evidence and production UAT.
 
 **Release statement:** Kirani is an advanced development build with broad workflow coverage and successful automated checks on the cited commits. It is not yet verified at 98%, has not passed independent penetration testing or full business UAT, and must not be represented as production-ready.
+
+
+## 8. Development increment — JWT signing-key rotation
+
+Added a bounded one-key rotation overlap to the API:
+- `AUTH_JWT_SECRET` remains the active signing key.
+- Optional `AUTH_JWT_SECRET_PREVIOUS` allows verification of tokens signed by the immediately prior key during migration.
+- Production configuration validates the previous key's minimum length, rejects placeholders and rejects reuse of the active key.
+- Signature verification checks all configured keys using timing-safe comparisons; newly issued tokens must continue to use the active key.
+- Added unit coverage for accepting an old key only during overlap and rejecting short key configuration. Production configuration tests cover optional, short and duplicate previous keys.
+- Added rotation and emergency-revocation steps to the operations runbook and security control register.
+
+**Verification status:** source and regression tests are committed; the CI run triggered by these commits must pass before this increment is marked verified. This does not replace managed OIDC, MFA, recovery or refresh-token rotation.
