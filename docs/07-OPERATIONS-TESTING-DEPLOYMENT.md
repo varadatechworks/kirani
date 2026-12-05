@@ -191,7 +191,7 @@ Alerts must include service, environment, correlation ID, safe entity reference,
 
 - Use [Security threat model and control register](14-SECURITY-THREAT-MODEL-AND-CONTROLS.md) as the source of truth for implemented controls, BuildPro parity, known gaps and release evidence.
 - Production must use a managed secret store, HTTPS identity issuer, audience validation, a unique JWT secret (minimum 32 bytes), PostgreSQL TLS with certificate verification, and a reverse proxy that overwrites forwarded headers before `TRUST_PROXY=true` is enabled.
-- CI must pass backend and mobile dependency audits plus CodeQL analysis. Review and remediate high/critical findings; do not suppress advisories without a documented risk acceptance and expiry.
+- CI must pass backend and mobile dependency audits plus CodeQL analysis. Review and remediate moderate-or-higher findings; do not suppress advisories without a documented risk acceptance and expiry.
 - Rotate identity, database, payment and notification credentials after suspected exposure and on the approved rotation schedule. Revoke persisted sessions after identity compromise.
 - Review authentication failures, rate-limit events, payment webhook exceptions, recall events, worker failures and database readiness. Logs must use correlation IDs and must not contain tokens, secrets, full payment payloads or unnecessary personal data.
 - Do not enable user document uploads until private storage, malware scanning/quarantine, content validation, tenant authorization and signed retrieval are implemented and tested.
