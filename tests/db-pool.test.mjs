@@ -55,7 +55,7 @@ test('database pool applies the default connection limit and logs idle client er
   try {
     assert.equal(loaded.pool.options.max, 10);
     loaded.pool.emit('error', new Error('idle client disconnected'));
-    assert.deepEqual(JSON.parse(output), { event: 'db_pool_error', message: 'idle client disconnected' });
+    assert.deepEqual(JSON.parse(output), { event: 'db_pool_error', errorCode: 'DB_POOL_ERROR', errorType: 'Error' });
   } finally {
     process.stderr.write = originalWrite;
     await loaded.pool.end();
