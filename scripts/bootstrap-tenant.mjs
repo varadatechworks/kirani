@@ -2,8 +2,8 @@ import pg from 'pg';
 import { assertProductionSecurityConfig } from '../src/security/config.mjs';
 
 if (process.env.NODE_ENV === 'production') {
-  assertProductionSecurityConfig();
   if (process.env.ALLOW_PRODUCTION_TENANT_BOOTSTRAP !== 'true') throw new Error('Production tenant bootstrap requires ALLOW_PRODUCTION_TENANT_BOOTSTRAP=true for this one-time operation.');
+  assertProductionSecurityConfig();
 }
 const required = ['DATABASE_URL','BOOTSTRAP_TENANT_NAME','BOOTSTRAP_ADMIN_EMAIL','BOOTSTRAP_ADMIN_NAME'];
 for (const key of required) if (!process.env[key]) throw new Error(`${key} is required`);
