@@ -21,6 +21,7 @@ This SRS translates the BRD into testable software behaviour. Requirements are l
 - FR-004: Authorization shall be enforced server-side for every resource/action; UI hiding is not authorization.
 - FR-005: Privileged users shall use MFA; session expiry/revocation shall be configurable.
 - FR-006: User roles and permissions shall support least privilege and scoped access (e.g. mill user sees assigned jobs only).
+- FR-007: An authenticated user shall be able to revoke the current session or all other active sessions for that same user and tenant; the initiating session shall remain active when revoking other sessions.
 
 ### Customer catalogue and basket
 - FR-010: Customer shall browse active products, pack options, price basis, availability and approved source/claim details.
@@ -143,7 +144,7 @@ Payment and order status must never be collapsed into one field.
 ## 6. Security requirements
 - SEC-001 Passwords use a modern adaptive hash; secrets never committed to source control.
 - SEC-002 Server-side RBAC and object-level authorization prevent IDOR/cross-customer/facility access.
-- SEC-003 Admin MFA, login rate limiting, credential-stuffing protection and session revocation.
+- SEC-003 Admin MFA, login rate limiting, credential-stuffing protection, current-session revocation and self-service revocation of other active sessions. Production MFA and identity-provider integration remain mandatory release gates.
 - SEC-004 Validate and normalize all input; parameterized SQL; output encoding; CSRF protections where cookie sessions used.
 - SEC-005 Upload allowlist, MIME/content inspection, size limits, malware scanning where available, private storage and signed URLs.
 - SEC-006 Encrypt transport; encrypt sensitive fields/storage where appropriate; redact logs.
