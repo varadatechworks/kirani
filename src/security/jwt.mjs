@@ -2,7 +2,7 @@ import {createHmac,timingSafeEqual} from 'node:crypto';
 
 export function verifyAccessToken(token,{secret,secrets,issuer,audience,now=Math.floor(Date.now()/1000)}={}){
   const verificationSecrets=Array.isArray(secrets)?secrets:[secret];
-  if(typeof token!=='string'||token.length>8192||verificationSecrets.length<1||
+  if(typeof token!=='string'||token.length>8192||verificationSecrets.length<1||verificationSecrets.length>2||
      verificationSecrets.some(key=>typeof key!=='string'||Buffer.byteLength(key)<32))throw new Error('Invalid authentication configuration');
   const parts=token.split('.');
   if(parts.length!==3)throw new Error('Invalid token');
