@@ -142,3 +142,18 @@ For production, set `NODE_ENV=production`, a unique random `AUTH_JWT_SECRET` of 
 ## 7. Scope and limitations
 
 This is a source-level hardening assessment. It is not a certification against ISO 27001, SOC 2, PCI DSS, DPDP Act or any other standard; it does not replace a threat-model workshop, external penetration test, production configuration review, browser/device test or legal review. No security score or production-ready claim should be inferred from a passing CI run alone.
+
+
+## 8. GitHub repository-level controls requiring owner verification
+
+The GitHub rulesets endpoint returned an empty list. The branch-protection endpoint could not be read with the current GitHub connection permissions, so the actual `main` branch protection state is **unverified**. Do not interpret this as proof that branch protection is disabled or enabled.
+
+Repository owner/admin should verify these settings in GitHub:
+1. Add a ruleset for `main`: require pull requests, at least one independent approval where staffing permits, required Kirani CI and CodeQL checks, resolved review conversations, and block force pushes/deletion.
+2. Keep `feat/phase-1-foundation` available for the current direct-commit development workflow; require green CI before any release merge to `main`.
+3. Enable secret scanning and push protection; review and remediate any historical secret alerts. Rotate any credential ever committed, even if the commit was later amended.
+4. Enable Dependabot alerts and security updates for npm dependencies; review alerts in addition to the CI audit.
+5. Restrict repository admin/write access to maintainers who need it; use MFA on GitHub accounts and review installed app permissions.
+6. Use GitHub's private vulnerability reporting. See [SECURITY.md](../SECURITY.md).
+
+These owner-level controls cannot be changed or fully verified through the available repository connection in this task.
