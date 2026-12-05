@@ -27,7 +27,7 @@ Status values: **Not started**, **In progress**, **Code complete**, **UAT verifi
 
 | Module | Backend completion evidence | Frontend completion evidence | Integration/UAT evidence |
 |---|---|---|---|
-| Identity, authentication and sessions | Identity provider integration, token lifecycle, MFA policy, recovery, account activation/suspension, revocation | Sign-in, verification, MFA, recovery, session-expiry and access-denied UX | Expired/revoked token, disabled user, wrong tenant, MFA and role-negative tests |
+| Identity, authentication and sessions | Identity provider integration, token lifecycle, MFA policy, recovery, account activation/suspension, revocation | Sign-in, verification, MFA, recovery, session-expiry and access-denied UX | Expired/revoked token, disabled user, wrong tenant, role-negative tests and revoke-other-sessions integration test; MFA remains blocked on IdP selection |
 | Tenant and RBAC | Tenant lifecycle, role/permission matrix, least privilege, separation of duties | Tenant-aware navigation and permission-aware actions | Cross-tenant IDOR tests for every resource and role matrix |
 | Customer onboarding and serviceability | Invitation/approval, phone verification adapter, profile, service-area/pincode validation | Registration/invitation, verification, profile and serviceability UX | New/ineligible/suspended customer and duplicate identity flows |
 | Customer addresses | Address CRUD, validation, service-area checks, default address and immutable order address snapshot | Add/edit/select/default address, map/pincode-assisted entry and validation | Invalid pincode, out-of-area, deleted/changed address after order |
@@ -82,7 +82,7 @@ Updated after inventory, processing, traceability, delivery, loyalty, engagement
 
 | Module | Backend | Frontend | Integration | Remaining development gates |
 |---|---:|---:|---:|---|
-| Identity, tenant and RBAC | 85% | 65% | 78% | Production identity provider, sign-in/OTP/MFA and recovery lifecycle, full role matrix and exhaustive tenant IDOR suite; persisted session validation and current-session revocation are implemented and PostgreSQL integration-tested |
+| Identity, tenant and RBAC | 85% | 65% | 78% | Production identity provider, sign-in/OTP/MFA and recovery lifecycle, full role matrix and exhaustive tenant IDOR suite; persisted session validation, current-session revocation and self-service revocation of other active sessions are implemented and PostgreSQL integration-tested |
 | Customer addresses | 95% | 90% | 92% | Pincode/service-area validation and browser E2E |
 | Catalogue and pricing | 80% | 75% | 78% | Effective-dated price/tax, packs/variants and full search/filter UX |
 | Monthly cycles and recurring basket | 80% | 75% | 78% | One-time basket, cycle timezone/cutoff edge cases, substitutions and version UX |
@@ -99,7 +99,7 @@ Updated after inventory, processing, traceability, delivery, loyalty, engagement
 | Loyalty wallet and conversion | 92% | 88% | 92% | Effective-dated conversion, immutable point-value snapshots, expiry-aware point lots, FEFO redemption, expiry sweep and one-level direct referrals; refund clawback/debt and deeper effective-date scenarios remain |
 | Notifications and support | 90% | 84% | 90% | Opt-in email outbox, Resend worker with retry/backoff, masked delivery register, admin broadcast UI and in-app inbox; SMS/WhatsApp, template management, SLA/escalation, campaigns and delivery receipts remain |
 | Reports and analytics | 75% | 70% | 80% | Operations, finance reconciliation and traceability/quality aggregates; date filters, drill-down, exports, scheduled snapshots and source-ledger cross-checks remain |
-| Audit, privacy and production security | 60% | 50% | 60% | Core tenant/role/session controls, bounded per-IP rate limit, request limits/timeouts, security headers, signed webhook verification and production TLS/config fail-closed checks; CI dependency audit and CodeQL added but first runs pending. Distributed gateway limits, MFA/IdP, secret rotation, PII retention, restore evidence and penetration testing remain |
+| Audit, privacy and production security | 60% | 50% | 60% | Core tenant/role/session controls, bounded per-IP rate limit, request limits/timeouts, security headers, signed webhook verification and production TLS/config fail-closed checks; Backend/mobile dependency audits passed in CI #629/#30; CodeQL analysis/SARIF upload passed in #45 and #63, with alert triage still open. JWT signing-key rotation, strict trusted-proxy IP validation and DB execution timeouts are implemented. Distributed gateway limits, MFA/IdP, PII retention, restore evidence and penetration testing remain |
 | Localization and accessibility | 35% | 30% | 25% | Complete Kannada translations, locale coverage, keyboard/screen-reader and accessibility testing |
 | Native Android/iOS applications | 10% | 85% | 74% | Expo Android/iOS shell, secure token storage, customer address management/order preview/placement, catalogue/recurring basket/orders, admin overview, farmer profile and PO response, mill job accept/material receipt/stage history and stage/QC entry/completion, delivery assignment list/detail, foreground GPS route start and item-level POD; production sign-in/OTP/MFA, payment gateway, push/deep links, device tests, app signing and store release remain |
 | Deployment and operations | 50% | 30% | 40% | Production hosting/identity/provider setup, backups/restore drill, monitoring, load test and rollback runbook |
@@ -230,3 +230,8 @@ Production sign-in, OTP/MFA, account recovery, refresh-token rotation and provid
 ## Security hardening change
 
 The source-level security register and BuildPro comparison are maintained in [14-SECURITY-THREAT-MODEL-AND-CONTROLS.md](14-SECURITY-THREAT-MODEL-AND-CONTROLS.md). Production config/TLS enforcement, request timeouts and safe DB error logging have been added. Dependency audit and CodeQL workflows are configured; do not upgrade the security completion row until those workflows pass and deployment/UAT evidence is attached. The security percentages above are unchanged pending that evidence.
+
+
+## Security hardening evidence update — 2026-12-05
+
+The previous snapshot's statement that the first dependency-audit and CodeQL runs were pending is superseded by the successful CI evidence in [backend CI #629](https://github.com/varadatechworks/kirani/actions/runs/47535288993), [mobile CI #30](https://github.com/varadatechworks/kirani/actions/runs/47535014513), [CodeQL #45](https://github.com/varadatechworks/kirani/actions/runs/47535423695) and [CodeQL #63](https://github.com/varadatechworks/kirani/actions/runs/47536793689). Successful CodeQL execution does not mean alerts are triaged. Later branch CI #659 passed the session-containment and role-negative regression increment; database timeout changes are being verified in the latest run. See the current evidence and open gates in `docs/14-SECURITY-THREAT-MODEL-AND-CONTROLS.md` and `docs/15-DEVELOPMENT-STATUS-AND-98-PERCENT-PLAN.md`.
