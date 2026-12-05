@@ -163,3 +163,8 @@ This narrows a client-IP spoofing/rate-limit bypass path, but does not provide d
 Added `POST /api/v1/session/revoke-others`. A signed-in user can revoke all other active sessions for that same user and tenant while retaining the current session. The action is transactional and audited. PostgreSQL integration coverage verifies a second session is rejected after revocation while the initiating session remains valid. Added role-negative dashboard tests for farmer, customer, mill operator and delivery operator.
 
 This improves session containment and expands authorization regression evidence. It is not password recovery, MFA, or refresh-token rotation, and the role checks remain a starting slice rather than a complete endpoint/resource matrix.
+
+
+## 11. Additional security increment — database resource bounds
+
+PostgreSQL pool configuration now applies a 15-second default statement timeout, a query timeout two seconds higher, a 30-second idle-in-transaction timeout and the existing five-second connection timeout. Production configuration validates safe bounds for the statement and idle-transaction settings. Added production configuration regression tests and documented the settings in `.env.example` and the operations runbook. These controls reduce long-running query and abandoned-transaction exhaustion risks; performance/load testing is still required to tune them for production workloads.
