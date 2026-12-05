@@ -54,5 +54,6 @@ test('accepts a prior signing key only during an explicit rotation overlap',()=>
   const options={secrets:[secret,oldSecret],issuer:claims.iss,audience:claims.aud,now:1_900_000_000};
   assert.equal(verifyAccessToken(oldToken,options).userId,'user-1');
   assert.throws(()=>verifyAccessToken(oldToken,{secrets:[secret],issuer:claims.iss,audience:claims.aud,now:1_900_000_000}));
-  assert.throws(()=>verifyAccessToken(oldToken,{secrets:[secret,'short'],now:1_900_000_000}));\n  assert.throws(()=>verifyAccessToken(oldToken,{secrets:[secret,oldSecret,oldSecret],now:1_900_000_000}));
+  assert.throws(()=>verifyAccessToken(oldToken,{secrets:[secret,'short'],now:1_900_000_000}));
+  assert.throws(()=>verifyAccessToken(oldToken,{secrets:[secret,oldSecret,oldSecret],now:1_900_000_000}));
 });
