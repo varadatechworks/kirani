@@ -47,3 +47,12 @@ test('rejects malformed identity, role, session and not-before claims',()=>{
   assert.throws(()=>verifyAccessToken(sign({...claims,nbf:1_900_000_001}),options));
   assert.equal(verifyAccessToken(sign({...claims,nbf:1_900_000_000}),options).userId,'user-1');
 });
+
+test('accepts a prior signing key only during an explicit rotation overlap',()=>{
+  const oldSecret='previous-production-signing-secret-at-least-32-bytes';
+  const oldToken=(()=>{const a=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url');const b=Buffer.from(JSON.stringify(claims)).toString('base64url');return a+'.'+b+'.'+createHmac('sha256',oldSecret).update(a+'.'+b).digest('base64url')})();
+  const options={secrets:[secret,oldSecret],issuer:claims.iss,audience:claims.aud,now:1_900_000_000};
+  assert.equal(verifyAccessToken(oldToken,options).userId,'user-1');
+  assert.throws(()=>verifyAccessToken(oldToken,{secrets:[secret],issuer:claims.iss,audience:claims.aud,now:1_900_000_000}));
+  assert.throws(()=>verifyAccessToken(oldToken,{secrets:[secret,'short'],now:1_900_000_000}));
+});
