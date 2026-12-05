@@ -1,0 +1,138 @@
+# Kirani Development Status and 98% Completion Plan
+
+**Assessment date:** 2026-12-05  
+**Assessed branch:** `feat/phase-1-foundation`  
+**Release baseline:** `main`  
+**Assessment type:** Repository/documentation and available CI evidence review  
+**Status:** Active development; not a production-readiness certification
+
+## 1. Executive status
+
+Kirani has broad workflow coverage across customer ordering, farmer procurement, goods receipt, inventory, processing, batch genealogy, packaging/QR traceability, delivery/POD, payment reconciliation, refunds, farmer settlements, loyalty, notifications, support and operational reports. An Expo Android/iOS project exists, but the mobile application still has provider, authentication, device and release gaps.
+
+The project is **not verified at 98%**. The repository's own module matrix is a set of per-module backend/frontend/integration estimates, not a weighted product completion score. Those estimates must not be averaged or presented as a single completion percentage without an agreed weighting model and evidence for each requirement.
+
+The latest confirmed security work includes production configuration fail-closed checks, verified PostgreSQL TLS, request timeouts, safer error logging, backend/mobile dependency audit gates and CodeQL analysis. CI evidence recorded for the 2026-12-05 hardening sequence includes:
+- Backend CI #629: 103 tests passed, zero failures; dependency audit reported zero vulnerabilities.
+- Mobile CI #30: dependency audit reported zero vulnerabilities; Android and iOS Expo bundle exports succeeded.
+- CodeQL #45: analysis completed and SARIF uploaded successfully. This proves analysis ran, **not** that all alerts were triaged or resolved.
+- Backend CI #635: passed for the subsequent security documentation/policy update.
+
+Links:
+- [Backend CI #629](https://github.com/varadatechworks/kirani/actions/runs/47535288993)
+- [Mobile CI #30](https://github.com/varadatechworks/kirani/actions/runs/47535014513)
+- [CodeQL #45](https://github.com/varadatechworks/kirani/actions/runs/47535423695)
+- [Backend CI #635](https://github.com/varadatechworks/kirani/actions/runs/47535461154)
+
+These are point-in-time runs, not proof that every later commit or every workflow is green. Re-check the branch's latest run before release.
+
+## 2. Requirement-area status
+
+| Requirement area | Current implementation position | Remaining evidence/work |
+|---|---|---|
+| Core API, persistence and migrations | Broad modular-monolith implementation; PostgreSQL integration suite | Full endpoint contract and migration rollback/recovery verification |
+| Customer ordering and basket | Address, recurring basket, preview, order placement/history and cancellation paths | Browser E2E, serviceability/pincode policy, concurrency and UAT |
+| Farmer and procurement | Farmer listing, review, PO lifecycle, maker-checker and GRN workflows | Complete farmer onboarding/verification and restricted payout-profile handling |
+| Inventory, quality and processing | Ledger, reservations, expiry, transfers, holds/recalls, processing mass balance and genealogy | Deep concurrency tests, correction/rework cases and full operational UAT |
+| Packaging and traceability | Package-to-lot linkage, opaque public tokens, QR artwork and public trace | Token revocation, scan/device matrix, print validation and browser E2E |
+| Delivery | Slots, assignment, foreground GPS route start and item-level POD | Failed-delivery/re-attempt and COD reconciliation E2E; physical-device validation |
+| Payments and refunds | Razorpay intent/checkout and signed webhook handling; refund request/approval/reconciliation | Live merchant certification, provider secret rotation, automated refund submission and reconciliation operations |
+| Farmer settlements | Payable accrual, deductions, maker-checker batch and bank/UTR reconciliation | Live bank payout API, reversal handling, tax policy and UAT |
+| Loyalty | Versioned policies, snapshots, expiry-aware lots, FEFO redemption and direct referrals | Refund clawback/debt, additional reversal and effective-date tests |
+| Notifications and support | In-app notifications/preferences, email outbox/worker, support queue and messages | SMS/WhatsApp, provider template governance, SLA/escalation and real-provider UAT |
+| Reports | Operations, finance and traceability aggregates | Date filters, drill-down/export, source-ledger reconciliation and access tests |
+| Web experience | Responsive role workspaces exist for major workflows | Full browser E2E coverage, accessibility, responsive/device matrix and UX review |
+| Native mobile | Expo SDK 54 project and customer/farmer/mill/delivery/admin slices; secure token storage | Production identity, push/deep links, offline recovery, device permission testing, signing and store release |
+| Identity and account lifecycle | JWT validation, persisted sessions, current DB role/account/tenant checks and session revocation | Managed IdP, sign-in, OTP/MFA, account invitation/activation, recovery, refresh-token rotation, device/session management and key rotation |
+| Security and privacy | Production config/TLS enforcement, bounded request controls, audit events, dependency audit and CodeQL workflows | Alert triage, systematic resource-level tenant/role matrix, distributed WAF/rate limits, PII retention/deletion, secrets scanning verification, pen test and production security UAT |
+| Deployment and operations | Health/readiness endpoints, migrations, configuration validation and runbook material | Production monitoring/alerting, managed secret store, tested backups/restore, RPO/RTO, load test, rollback drill and incident tabletop |
+| Business/legal and localization | Core business flows exist | Confirm tax/invoice/refund/quality/payout/serviceability policies; Kannada/accessibility validation and formal business sign-off |
+
+## 3. Security implementation and parity with BuildPro
+
+### Implemented and evidenced in Kirani
+- JWT signature/claim checks and persisted-session binding, expiry and revocation.
+- Database-backed user, tenant and role status resolution on every authenticated request.
+- Tenant-scoped SQL and parameterized queries; selected maker-checker controls.
+- API rate limiter (single-process), request body limit, server timeouts and security response headers.
+- Razorpay raw-body HMAC verification and duplicate/amount/currency protections.
+- Production fail-closed validation for JWT secret/issuer/audience, public HTTPS URL, PostgreSQL TLS verification, bounded configuration and trusted-proxy policy.
+- Safer database error logging and audit metadata redaction.
+- Backend/mobile npm audit in CI and CodeQL JavaScript analysis.
+
+### BuildPro patterns that are not yet Kirani controls
+- **MFA/OTP and password recovery:** must be implemented through a managed identity provider or a reviewed secure identity service. Do not invent a home-grown OTP flow without delivery controls, abuse limits, recovery policy and threat review.
+- **Private object storage and ClamAV:** Kirani has no general file-upload workflow. These controls become mandatory before farmer documents, QC photos, POD images or other files are accepted. Use private storage, quarantine, malware scanning, content validation, random object keys and tenant-authorized short-lived retrieval.
+- **Distributed edge protection:** Kirani's in-process limiter is not sufficient for multi-instance production. Add shared gateway/WAF quotas and trusted proxy configuration.
+- **Operational observability and recovery:** production metrics/alerts and a witnessed restore drill are not yet evidenced.
+
+### Owner/admin configuration outside source code
+The current GitHub connection cannot establish that all repository owner-level controls are enabled. Verify main-branch rules, required checks, approvals, secret scanning/push protection, Dependabot, least-privilege app access and MFA in GitHub settings. CodeQL SARIF upload must be followed by alert review, classification, remediation or documented risk acceptance.
+
+## 4. Corrected security evidence interpretation
+
+Earlier text in the module matrix and security register described dependency audits/CodeQL as pending. That wording is stale relative to the later 2026-12-05 CI runs listed above. Update status as follows:
+- Backend dependency audit: **passed in CI #629**.
+- Mobile dependency audit: **passed in CI #30**.
+- CodeQL execution/SARIF upload: **passed in CodeQL #45**.
+- CodeQL finding triage: **open / not verified**.
+- Production identity/MFA, distributed edge protection, PII lifecycle, monitoring, restore drill, penetration test and security UAT: **open**.
+
+Do not upgrade the security module to complete based only on dependency audit and static analysis. The older backend/frontend/integration percentages in the module matrix are historical estimates and are not recomputed by this status note.
+
+## 5. 98% delivery plan — evidence gates
+
+A requirement is counted as complete only when its acceptance criteria, code, tests, documentation and relevant operational evidence are all present. Provider- or owner-dependent requirements remain release-blocked until verified.
+
+### Gate A — requirements and architecture baseline
+- Reconcile BRD/SRS/API contract and acceptance criteria with current routes, migrations, UI and mobile screens.
+- Add a requirement-to-code-to-test traceability matrix with explicit exclusions and external dependencies.
+- Resolve stale module status, duplicated claims and conflicting progress figures.
+- Confirm business policy decisions: service areas, tax/invoice, quality rejection, substitutions, refunds, payout, loyalty and data retention.
+
+### Gate B — identity and application security
+- Integrate managed identity provider; enforce MFA/step-up for admin, finance and payout approvals.
+- Implement invitation/activation, recovery, refresh-token rotation/reuse detection, global/session revocation and key rotation.
+- Complete a route/resource/role/tenant authorization matrix with positive and negative integration tests.
+- Add shared edge/WAF rate limits, database statement/lock timeouts and endpoint-specific validation/pagination limits.
+- Review CodeQL alerts and dependency advisories; enable/verify secret scanning and push protection.
+- Before any upload feature: private object storage, malware quarantine/scanning, content validation, tenant authorization and retention controls.
+
+### Gate C — workflow completeness
+- Complete customer serviceability/onboarding, farmer verification, procurement planning, quote comparison, supplier commitments, QC and correction/rework paths.
+- Complete payment/refund provider paths, farmer payout integration where selected, COD reconciliation and loyalty reversal rules.
+- Complete notification provider governance, support SLA/escalation and report export/drill-down.
+- Keep all manual reconciliation paths clearly labelled; never present them as automated provider integration.
+
+### Gate D — quality and client experience
+- Add browser E2E for customer order, procurement/GRN, inventory/recall, processing/packing/trace, delivery/POD, finance/refund and admin authorization.
+- Add concurrency and idempotency tests for stock, order placement, payment webhook, reservation expiry and settlement.
+- Add accessibility, Kannada/English localization, responsive browser matrix and physical Android/iOS tests.
+- Enforce measured backend and frontend coverage thresholds only after establishing stable baselines; do not claim coverage from files not exercised by tests.
+
+### Gate E — operations and release
+- Configure managed secrets, production metrics, structured logs, alert routing and audit retention.
+- Prove backup restore with dated evidence; record RPO/RTO and rollback procedure.
+- Run load, abuse, dependency, SAST and independent penetration tests; close critical/high findings.
+- Complete provider sandbox/live certification, staging smoke, business UAT and operational handover.
+
+## 6. Definition of 98%
+
+The target is **98% of agreed in-scope requirements implemented and verified**, not 98% of code written or tests passing. The product-wide figure may be published only after:
+1. Every requirement has a stable ID and an agreed weight.
+2. Each requirement has a status and linked code/test/UAT evidence.
+3. Excluded/provider-dependent items are explicitly identified and approved.
+4. The weighted calculation is reproducible and independently reviewable.
+5. No unresolved critical security defect is hidden by a high average.
+
+The final 2% must not include unresolved critical/high security findings, data-loss risks or broken money/stock controls. Those are release blockers regardless of the aggregate percentage.
+
+## 7. Immediate next development priorities
+
+1. Complete security alert triage and systematic tenant/role authorization regression coverage.
+2. Implement production identity integration and session lifecycle using an agreed managed IdP.
+3. Add browser E2E and stable coverage gates for the critical customer-to-delivery and procurement-to-settlement journeys.
+4. Complete missing exception/reversal flows in payments, refunds, loyalty, stock and delivery.
+5. Complete deployment observability, backup/restore evidence and production UAT.
+
+**Release statement:** Kirani is an advanced development build with broad workflow coverage and successful automated checks on the cited commits. It is not yet verified at 98%, has not passed independent penetration testing or full business UAT, and must not be represented as production-ready.
