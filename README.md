@@ -64,6 +64,10 @@ All authenticated API routes are under `/api/v1`. Send `Authorization: Bearer <a
 - CI uses a disposable PostgreSQL service. It does not run production provider calls or UAT.
 - Current completion estimates and remaining gates are tracked in [docs/09-MODULE-COMPLETION-GATES.md](docs/09-MODULE-COMPLETION-GATES.md).
 
+## Security controls and assessment
+
+Kirani's security control register, threat model, BuildPro parity assessment, verification evidence and remaining release gates are maintained in [docs/14-SECURITY-THREAT-MODEL-AND-CONTROLS.md](docs/14-SECURITY-THREAT-MODEL-AND-CONTROLS.md). Production startup now fails closed when required identity settings or verified PostgreSQL TLS are missing. Backend/mobile CI includes high-severity dependency audits and CodeQL analysis; first-run results must be reviewed before these controls are marked verified.
+
 ## Production readiness still required
 
 Configure a managed identity provider/MFA and secret store; provider credentials and signed webhooks; email/SMS/WhatsApp; bank payout; distributed gateway/WAF rate limiting for multi-instance deployments; backup and restore drills; monitoring/alerts; load and security testing; PII retention/redaction; Kannada/accessibility QA; mobile device testing; and formal UAT/business sign-off. Do not treat manual reconciliation endpoints as gateway or bank integrations.
