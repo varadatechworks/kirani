@@ -1,16 +1,25 @@
 import {createHmac,timingSafeEqual} from 'node:crypto';
 
-export function verifyAccessToken(token,{secret,issuer,audience,now=Math.floor(Date.now()/1000)}={}){
-  if(typeof token!=='string'||token.length>8192||typeof secret!=='string'||Buffer.byteLength(secret)<32)throw new Error('Invalid authentication configuration');
+export function verifyAccessToken(token,{secret,secrets,issuer,audience,now=Math.floor(Date.now()/1000)}={}){
+  const verificationSecrets=Array.isArray(secrets)?secrets:[secret];
+  if(typeof token!=='string'||token.length>8192||verificationSecrets.length<1||
+     verificationSecrets.some(key=>typeof key!=='string'||Buffer.byteLength(key)<32))throw new Error('Invalid authentication configuration');
   const parts=token.split('.');
   if(parts.length!==3)throw new Error('Invalid token');
   let header,claims;
   try{header=JSON.parse(Buffer.from(parts[0],'base64url'));claims=JSON.parse(Buffer.from(parts[1],'base64url'))}
   catch{throw new Error('Invalid token')}
   if(!header||header.alg!=='HS256'||header.typ!=='JWT'||!claims||typeof claims!=='object')throw new Error('Unsupported token');
-  const expected=createHmac('sha256',secret).update(parts[0]+'.'+parts[1]).digest();
   const supplied=Buffer.from(parts[2],'base64url');
-  if(expected.length!==supplied.length||!timingSafeEqual(expected,supplied))throw new Error('Invalid token');
+  // Evaluate every configured key to support a bounded rotation overlap without
+  // revealing which key matched through an early-return timing difference.
+  let signatureValid=false;
+  for(const key of verificationSecrets){
+    const expected=createHmac('sha256',key).update(parts[0]+'.'+parts[1]).digest();
+    const matches=expected.length===supplied.length&&timingSafeEqual(expected,supplied);
+    signatureValid=signatureValid||matches;
+  }
+  if(!signatureValid)throw new Error('Invalid token');
   if(typeof claims.sub!=='string'||!claims.sub.trim()||typeof claims.tenant_id!=='string'||!claims.tenant_id.trim()||
      !Number.isSafeInteger(claims.exp)||claims.exp<=now||
      claims.nbf!==undefined&&(!Number.isSafeInteger(claims.nbf)||claims.nbf>now))throw new Error('Expired or incomplete token');
