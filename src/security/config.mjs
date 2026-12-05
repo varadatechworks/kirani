@@ -2,7 +2,11 @@ export function productionSecurityConfigErrors(env = process.env) {
   if (env.NODE_ENV !== 'production') return [];
   const errors = [];
   if (typeof env.AUTH_JWT_SECRET !== 'string' || Buffer.byteLength(env.AUTH_JWT_SECRET) < 32 || /replace|change.?me|example|development|test|sample|placeholder/i.test(env.AUTH_JWT_SECRET)) errors.push('AUTH_JWT_SECRET must be a unique random secret of at least 32 bytes, not a placeholder.');
-  if (env.AUTH_JWT_SECRET_PREVIOUS !== undefined && env.AUTH_JWT_SECRET_PREVIOUS !== '') {\n    if (typeof env.AUTH_JWT_SECRET_PREVIOUS !== 'string' || Buffer.byteLength(env.AUTH_JWT_SECRET_PREVIOUS) < 32 || /replace|change.?me|example|development|test|sample|placeholder/i.test(env.AUTH_JWT_SECRET_PREVIOUS)) errors.push('AUTH_JWT_SECRET_PREVIOUS must be a real prior secret of at least 32 bytes.');\n    if (env.AUTH_JWT_SECRET_PREVIOUS === env.AUTH_JWT_SECRET) errors.push('AUTH_JWT_SECRET_PREVIOUS must differ from AUTH_JWT_SECRET.');\n  }\n  if (typeof env.AUTH_ISSUER !== 'string' || !env.AUTH_ISSUER.trim()) errors.push('AUTH_ISSUER is required.');
+  if (env.AUTH_JWT_SECRET_PREVIOUS !== undefined && env.AUTH_JWT_SECRET_PREVIOUS !== '') {
+    if (typeof env.AUTH_JWT_SECRET_PREVIOUS !== 'string' || Buffer.byteLength(env.AUTH_JWT_SECRET_PREVIOUS) < 32 || /replace|change.?me|example|development|test|sample|placeholder/i.test(env.AUTH_JWT_SECRET_PREVIOUS)) errors.push('AUTH_JWT_SECRET_PREVIOUS must be a real prior secret of at least 32 bytes.');
+    if (env.AUTH_JWT_SECRET_PREVIOUS === env.AUTH_JWT_SECRET) errors.push('AUTH_JWT_SECRET_PREVIOUS must differ from AUTH_JWT_SECRET.');
+  }
+  if (typeof env.AUTH_ISSUER !== 'string' || !env.AUTH_ISSUER.trim()) errors.push('AUTH_ISSUER is required.');
   else {
     try { const issuerUrl = new URL(env.AUTH_ISSUER);
       if (issuerUrl.protocol !== 'https:' || /(^|\.)example(\.|$)|\.test$/i.test(issuerUrl.hostname)) errors.push('AUTH_ISSUER must be a real HTTPS identity-provider URL, not an example host.'); }
