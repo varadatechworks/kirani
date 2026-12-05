@@ -27,7 +27,7 @@ BuildPro's established security work provides a useful baseline. The following c
 | Private object storage and malware scanning (ClamAV) | Not applicable yet / not implemented | Kirani currently has no general document upload/storage workflow. Do not add public file uploads until private object storage, malware scanning/quarantine, MIME/content validation, size limits, authorization and signed retrieval are implemented and tested. |
 | Audit and operational observability | Partial | Correlation IDs, structured request errors and domain audit events exist. Add production metrics, alerting, retention controls and tamper-resistant audit export/retention. |
 | Backup, recovery and deployment runbooks | Documented / not yet evidenced | Backup/restore procedures are described, but a recent successful restore drill and monitoring evidence are required. |
-| CI security checks | Added in this change | Backend/mobile dependency audits and CodeQL workflow are added. Their first successful runs are pending; no clean result is claimed yet. |
+| CI security checks | Passed; alert triage open | Backend/mobile dependency audits passed in CI #629/#30 and CodeQL analysis/SARIF upload passed in #45. Findings still require triage. |
 
 ## 3. Threat model and controls
 
@@ -107,9 +107,9 @@ Kirani does not currently expose a general user document upload workflow. BuildP
 | Gate | Required evidence | Current status |
 |---|---|---|
 | Production config fail-closed tests | `tests/security-config.test.mjs` green in CI | Passed: [CI #629](https://github.com/varadatechworks/kirani/actions/runs/47535288993), including full-TLS, port and worker-bound tests |
-| Backend dependency audit | `npm audit --audit-level=low` green | <badge>
+| Backend dependency audit | `npm audit --audit-level=low` green | Passed: [CI #629](https://github.com/varadatechworks/kirani/actions/runs/47535288993), zero vulnerabilities reported |
 | Mobile dependency audit | `npm audit --audit-level=low` green | Passed: [Mobile CI #30](https://github.com/varadatechworks/kirani/actions/runs/47535014513), zero vulnerabilities |
-| CodeQL | Successful CodeQL analysis and alert triage | Analysis succeeded and SARIF results uploaded: [CodeQL #41](https://github.com/varadatechworks/kirani/actions/runs/47535289001); findings still require review/triage in GitHub Code scanning |
+| CodeQL | Successful CodeQL analysis and alert triage | Analysis succeeded and SARIF results uploaded: [CodeQL #45](https://github.com/varadatechworks/kirani/actions/runs/47535423695); findings still require review/triage in GitHub Code scanning |
 | PostgreSQL integration suite | Full `npm run check` green | Passed: [CI #629](https://github.com/varadatechworks/kirani/actions/runs/47535288993), 103 tests passed and zero failed |
 | Tenant/RBAC matrix | Negative test evidence for every resource family | Partial |
 | Production TLS/identity | Deployment config evidence, IdP/MFA and secret rotation | Not complete |
