@@ -189,3 +189,16 @@ The in-process API limiter now accepts `X-Forwarded-For` as the client key only 
 This complements the production requirement that the edge proxy overwrite inbound forwarding headers. It reduces rate-limit bypass from spoofed, malformed or client-appended forwarding chains. Regression tests cover valid single-address forwarding, repeated-client throttling across proxy peers, malformed/hostname values, comma-separated chains and invalid configuration.
 
 This remains an in-process limiter: it does not coordinate counters across multiple API instances and is not a substitute for a shared gateway/WAF quota. The edge proxy must still be configured and independently verified.
+
+
+## 11. Self-service session revocation and role-negative regression
+
+Authenticated users can now call `POST /api/v1/session/revoke-others` to revoke all other active, unexpired sessions belonging to the same user and tenant while retaining the current session. The update is transactional and writes an audit event with the count of sessions revoked; no bearer token or other session identifier is returned. This is a session-containment control, not a password-recovery or refresh-token-rotation implementation.
+
+PostgreSQL integration coverage now:
+- Creates a second active session for the same user.
+- Revokes other sessions and verifies the current session remains valid.
+- Verifies the second session is immediately rejected as revoked.
+- Exercises admin-dashboard denial for farmer, customer, mill-operator and delivery-operator roles.
+
+This is an initial cross-role regression slice, not yet a complete route-by-route resource authorization matrix. The remaining matrix must cover all resource families, including read/export/update/delete and tenant boundary cases.
