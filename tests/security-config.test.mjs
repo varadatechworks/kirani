@@ -71,3 +71,11 @@ test('production config bounds the HTTP port and maintenance interval', () => {
   assert.ok(productionSecurityConfigErrors({ ...validProduction, KIRANI_MAINTENANCE_INTERVAL_MS: '1' }).some(x => x.includes('KIRANI_MAINTENANCE_INTERVAL_MS must be')));
   assert.ok(productionSecurityConfigErrors({ ...validProduction, KIRANI_MAINTENANCE_INTERVAL_MS: '86400001' }).some(x => x.includes('KIRANI_MAINTENANCE_INTERVAL_MS must be')));
 });
+
+test('production config validates an optional previous JWT key used only for rotation overlap',()=>{
+  const previous='previous-prod-signing-key-which-is-at-least-32-bytes';
+  assert.deepEqual(productionSecurityConfigErrors({...validProduction,AUTH_JWT_SECRET_PREVIOUS:previous}),[]);
+  assert.ok(productionSecurityConfigErrors({...validProduction,AUTH_JWT_SECRET_PREVIOUS:'short'}).some(x=>x.includes('AUTH_JWT_SECRET_PREVIOUS')));
+  assert.ok(productionSecurityConfigErrors({...validProduction,AUTH_JWT_SECRET_PREVIOUS:validProduction.AUTH_JWT_SECRET}).some(x=>x.includes('must differ')));
+  assert.deepEqual(productionSecurityConfigErrors({...validProduction,AUTH_JWT_SECRET_PREVIOUS:''}),[]);
+});
