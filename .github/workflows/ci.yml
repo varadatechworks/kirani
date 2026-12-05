@@ -38,6 +38,6 @@ jobs:
           node-version: 20
       - run: npm install --no-audit --no-fund
       - name: Audit production and development dependencies
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=moderate
       - run: npm run migrate
       - run: npm run check
