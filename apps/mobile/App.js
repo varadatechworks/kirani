@@ -35,6 +35,7 @@ export default function App() {
   const [farmerQuoteHistory, setFarmerQuoteHistory] = useState([]);
   const [farmerComplianceDocs, setFarmerComplianceDocs] = useState([]);
   const [farmerListings, setFarmerListings] = useState([]);
+  const [farmerListingDrafts, setFarmerListingDrafts] = useState({});
   const [farmerQuoteDrafts, setFarmerQuoteDrafts] = useState({});
   const [processingJobs, setProcessingJobs] = useState([]);
   const [activeProcessingJob, setActiveProcessingJob] = useState(null);
@@ -134,6 +135,36 @@ export default function App() {
     } catch (e) { setError(e.message); }
     finally { setCancellingOrderId(''); }
   };
+
+  const saveFarmerListing = async listing => {
+    const draft = farmerListingDrafts[listing.id] || {};
+    const quantity = Number(draft.availableQuantity ?? listing.availableQuantity);
+    const priceText = draft.priceRupees ?? (listing.priceMinor === null ? '' : String(Number(listing.priceMinor) / 100));
+    const expiresOn = String(draft.expiresOn ?? listing.expiresOn ?? '');
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > 1000000 || (priceText !== '' && (!Number.isFinite(Number(priceText)) || Number(priceText) < 0)) || !/^\d{4}-\d{2}-\d{2}$/.test(expiresOn) || Number.isNaN(Date.parse(expiresOn+'T00:00:00Z')) || new Date(expiresOn+'T00:00:00Z').toISOString().slice(0,10) !== expiresOn) {
+      setError('Enter a valid quantity, optional unit price and expiry date.'); return;
+    }
+    setFarmerBusy(true); setError(''); setNotice('');
+    try {
+      await apiRequest('/farmers/me/listings/'+listing.id, { token, method: 'PUT', body: { availableQuantity: quantity, priceMinor: priceText === '' ? null : Math.round(Number(priceText)*100), expiresOn } });
+      setFarmerListingDrafts(current => { const next={...current}; delete next[listing.id]; return next; });
+      setNotice('Farm listing updated and submitted for review.');
+      await loadOrders(token);
+    } catch (e) { setError(e.message); }
+    finally { setFarmerBusy(false); }
+  };
+  const withdrawFarmerListing = listing => Alert.alert('Withdraw farm listing?', 'The listing will no longer be available for new procurement offers.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Withdraw', style: 'destructive', onPress: async () => {
+      setFarmerBusy(true); setError(''); setNotice('');
+      try {
+        await apiRequest('/farmers/me/listings/'+listing.id+'/withdraw', { token, method: 'POST', body: { reason: 'Withdrawn by farmer through Kirani mobile app' } });
+        setNotice('Farm listing withdrawn.');
+        await loadOrders(token);
+      } catch (e) { setError(e.message); }
+      finally { setFarmerBusy(false); }
+    } }
+  ]);
 
   const connect = async () => {
     const value = draftToken.trim();
@@ -478,6 +509,16 @@ export default function App() {
           <Text style={styles.orderId}>{listing.productName} · {listing.status}</Text>
           <Text style={styles.caption}>Available {listing.availableQuantity} {listing.unitCode} · Allocated {listing.allocatedQuantity || 0} · Expires {listing.expiresOn || '—'}</Text>
           {!!listing.reviewNote && <Message>{listing.reviewNote}</Message>}
+          {Number(listing.allocatedQuantity || 0) === 0 && ['DRAFT','SUBMITTED','CHANGES_REQUESTED','REJECTED','APPROVED'].includes(listing.status) && <>
+            <Text style={styles.fieldLabel}>Available quantity</Text>
+            <TextInput style={styles.input} keyboardType="decimal-pad" value={farmerListingDrafts[listing.id]?.availableQuantity ?? String(listing.availableQuantity)} onChangeText={value => setFarmerListingDrafts(current => ({ ...current, [listing.id]: { ...current[listing.id], availableQuantity: value } }))} />
+            <Text style={styles.fieldLabel}>Unit price (₹, optional)</Text>
+            <TextInput style={styles.input} keyboardType="decimal-pad" value={farmerListingDrafts[listing.id]?.priceRupees ?? (listing.priceMinor === null ? '' : String(Number(listing.priceMinor)/100))} onChangeText={value => setFarmerListingDrafts(current => ({ ...current, [listing.id]: { ...current[listing.id], priceRupees: value } }))} />
+            <Text style={styles.fieldLabel}>Expiry date (YYYY-MM-DD)</Text>
+            <TextInput style={styles.input} value={farmerListingDrafts[listing.id]?.expiresOn ?? String(listing.expiresOn || '')} onChangeText={value => setFarmerListingDrafts(current => ({ ...current, [listing.id]: { ...current[listing.id], expiresOn: value } }))} placeholder="YYYY-MM-DD" />
+            <Button title={farmerBusy ? 'Saving…' : 'Save & resubmit'} onPress={() => saveFarmerListing(listing)} disabled={farmerBusy} />
+            <Button title="Withdraw listing" secondary onPress={() => withdrawFarmerListing(listing)} disabled={farmerBusy} />
+          </>}
         </View>)}
       </View>}
       {principal?.roles?.includes('farmer') && <View style={styles.card}>
