@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runInventoryExpirySweep, runFarmerListingExpirySweep } from '../src/workers/maintenance.mjs';
+import { runInventoryExpirySweep, runFarmerListingExpirySweep, runFarmerComplianceExpirySweep } from '../src/workers/maintenance.mjs';
 import { runNotificationEmailSweep } from '../src/workers/notifications.mjs';
 
 function maintenancePool({ locked = true, reservations = [], items = [], lotFound = true, failOn = '' } = {}) {
@@ -252,4 +252,45 @@ test('farmer listing expiry worker rolls back on database failure and releases r
   assert.ok(fixture.state.queries.includes('ROLLBACK'));
   assert.ok(fixture.state.queries.some(sql => sql.includes('pg_advisory_unlock')));
   assert.equal(fixture.state.released, true);
+});
+
+
+function farmerComplianceExpiryPool({ locked = true, documents = [], failOn = '' } = {}) {
+ const state = { queries: [], released: false };
+ const client = {
+  async query(sql) {
+   state.queries.push(sql);
+   if (sql.includes('pg_try_advisory_lock')) return { rows: [{ locked }] };
+   if (failOn && sql.includes(failOn)) throw new Error('compliance expiry query failed');
+   if (sql.includes("UPDATE farmer_compliance_documents d SET status='EXPIRED'")) return { rows: documents, rowCount: documents.length };
+   return { rows: [], rowCount: 1 };
+  },
+  release() { state.released = true; }
+ };
+ return { pool: { connect: async () => client }, state };
+}
+
+test('farmer compliance expiry worker skips missing pool and competing worker', async () => {
+ assert.deepEqual(await runFarmerComplianceExpirySweep(null), { expiredDocuments: 0, skipped: true });
+ const fixture = farmerComplianceExpiryPool({ locked: false });
+ assert.deepEqual(await runFarmerComplianceExpirySweep(fixture.pool), { expiredDocuments: 0, skipped: true });
+ assert.equal(fixture.state.released, true);
+});
+
+test('farmer compliance expiry worker marks approved expired documents and writes system audit events', async () => {
+ const fixture = farmerComplianceExpiryPool({ documents: [{ id: 'document-1', tenant_id: 'tenant-1' }, { id: 'document-2', tenant_id: 'tenant-2' }] });
+ assert.deepEqual(await runFarmerComplianceExpirySweep(fixture.pool), { expiredDocuments: 2, skipped: false });
+ assert.ok(fixture.state.queries.some(sql => sql.includes("status='APPROVED' AND expires_on<current_date")));
+ assert.equal(fixture.state.queries.filter(sql => sql.includes("VALUES($1,$2,NULL,'SYSTEM','EXPIRED'")).length, 2);
+ assert.ok(fixture.state.queries.includes('COMMIT'));
+ assert.ok(fixture.state.queries.some(sql => sql.includes('pg_advisory_unlock')));
+ assert.equal(fixture.state.released, true);
+});
+
+test('farmer compliance expiry worker rolls back if expiry audit event persistence fails', async () => {
+ const fixture = farmerComplianceExpiryPool({ documents: [{ id: 'document-1', tenant_id: 'tenant-1' }], failOn: 'INSERT INTO farmer_compliance_document_events' });
+ await assert.rejects(() => runFarmerComplianceExpirySweep(fixture.pool), /compliance expiry query failed/);
+ assert.ok(fixture.state.queries.includes('ROLLBACK'));
+ assert.ok(fixture.state.queries.some(sql => sql.includes('pg_advisory_unlock')));
+ assert.equal(fixture.state.released, true);
 });
