@@ -203,3 +203,14 @@ The repository governance check also found `main` unprotected and no repository 
 The latest implementation adds regression coverage for database timeout configuration, production database TLS enforcement, development-token preflight validation and tenant-bootstrap input validation. [Kirani CI #678](https://github.com/varadatechworks/kirani/actions/runs/47549810300) passed **114/114 tests**, zero failures, and dependency audit found zero vulnerabilities. Aggregate test coverage: **96.62% lines, 82.91% branches and 96.64% functions**.
 
 This improves the reliability of the operational security controls but does not close the remaining production release blockers. Managed IdP/MFA/recovery, exhaustive tenant-resource authorization matrix, owner-configured branch protection, external WAF/distributed rate limiting, production monitoring, verified backup restoration, independent penetration testing, load testing and UAT remain open. The feature branch has not been promoted to `main`.
+
+
+## Farmer finance mobile progress — 2026-12-23
+
+The farmer mobile workspace now includes an authenticated farmer-scoped payable register and settlement/payment history. These are read-only views backed by the existing finance endpoints, with API contract tests and mobile source-contract tests. Commits: `9a1e66d`, `67cf464`, `1bf82d3`, `ffe5ea9`, `89ae14d`, `377742e`.
+
+Verification: mobile validation, backend CI and CodeQL passed for the payable-register increment (`ffe5ea9`); backend CI and CodeQL passed for the associated test increment (`89ae14d`). Further response-shape assertions are under CI on the subsequent test commits.
+
+**Progress accounting:** this is a verified increment within farmer finance, not evidence that Kirani overall has crossed a particular percentage. The agreed weighted requirement model, full UAT and provider sign-offs are still required before publishing a product-wide completion figure.
+
+**Important upload gap:** farmer compliance metadata and review workflows exist, but the current API accepts a caller-supplied storage object UUID without proving that a private file exists or has passed malware scanning. Do not treat document upload as production-ready. The upload path must be changed to accept only storage objects created by a trusted private storage service and marked scan-clean; provider configuration and malware scanning remain release blockers.
