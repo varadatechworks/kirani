@@ -29,7 +29,7 @@ export async function handleOrderRoutes(ctx){
   }
   if(addressId&&method==='DELETE'){
    if(!uuid.test(addressId[1]))fail(404,'ADDRESS_NOT_FOUND','Address was not found.');
-   await transaction(async c=>{const q=await c.query('UPDATE customer_addresses SET active=false,is_default=false,updated_at=now() WHERE id=$1 AND tenant_id=$2 AND customer_id=$3 AND active=true RETURNING id',[addressId[1],auth.tenantId,auth.userId]);if(!q.rowCount)fail(404,'ADDRESS_NOT_FOUND','Address was not found.');await audit(c,auth,cid,'customer_address.archived','customer_address',addressId[1]);});return send(res,{id:addressId[1],archived:true},cid),true;
+   await transaction(async c=>{const q=await c.query('UPDATE customer_addresses SET active=false,is_default=false,updated_at=now() WHERE id=$1 AND tenant_id=$2 AND customer_id=$3 AND active=true RETURNING id,is_default',[addressId[1],auth.tenantId,auth.userId]);if(!q.rowCount)fail(404,'ADDRESS_NOT_FOUND','Address was not found.');if(q.rows[0].is_default){await c.query('UPDATE customer_addresses SET is_default=true,updated_at=now() WHERE id=(SELECT id FROM customer_addresses WHERE tenant_id=$1 AND customer_id=$2 AND active=true ORDER BY updated_at DESC,created_at DESC,id LIMIT 1) AND tenant_id=$1 AND customer_id=$2',[auth.tenantId,auth.userId]);}await audit(c,auth,cid,'customer_address.archived','customer_address',addressId[1],{defaultAddressReassigned:q.rows[0].is_default});});return send(res,{id:addressId[1],archived:true},cid),true;
   }
  }
  if(method==='POST'&&path==='/api/v1/customers/me/orders/preview'){
