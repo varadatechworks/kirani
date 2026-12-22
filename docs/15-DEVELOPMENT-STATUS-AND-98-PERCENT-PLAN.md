@@ -70,7 +70,7 @@ These are point-in-time runs, not proof that every later commit or every workflo
 
 ### BuildPro patterns that are not yet Kirani controls
 - **MFA/OTP and password recovery:** must be implemented through a managed identity provider or a reviewed secure identity service. Do not invent a home-grown OTP flow without delivery controls, abuse limits, recovery policy and threat review.
-- **Private object storage and ClamAV:** Kirani has no general file-upload workflow. These controls become mandatory before farmer documents, QC photos, POD images or other files are accepted. Use private storage, quarantine, malware scanning, content validation, random object keys and tenant-authorized short-lived retrieval.
+- **Private object storage and ClamAV:** farmer compliance metadata submission now enforces a verified private-object registry record and clean scan state. A real storage adapter, authenticated scanner/quarantine integration, tenant-authorized retrieval and retention controls remain mandatory before production uploads or QC/POD attachments are enabled.
 - **Distributed edge protection:** Kirani's in-process limiter is not sufficient for multi-instance production. Add shared gateway/WAF quotas and trusted proxy configuration.
 - **Operational observability and recovery:** production metrics/alerts and a witnessed restore drill are not yet evidenced.
 
@@ -104,7 +104,7 @@ A requirement is counted as complete only when its acceptance criteria, code, te
 - Complete a route/resource/role/tenant authorization matrix with positive and negative integration tests.
 - Add shared edge/WAF rate limits, database statement/lock timeouts and endpoint-specific validation/pagination limits.
 - Review CodeQL alerts and dependency advisories; enable/verify secret scanning and push protection.
-- Before any upload feature: private object storage, malware quarantine/scanning, content validation, tenant authorization and retention controls.
+- Before production uploads: configure private object storage, authenticated malware quarantine/scanning, content validation, tenant-authorized retrieval and retention controls.
 
 ### Gate C — workflow completeness
 - Complete customer serviceability/onboarding, farmer verification, procurement planning, quote comparison, supplier commitments, QC and correction/rework paths.
@@ -222,3 +222,12 @@ Verification: mobile validation, backend CI and CodeQL passed for the payable-re
 - Compliance document submission now locks and verifies the registered object, requires a clean scan and exact file metadata, then consumes the object in the same transaction as document creation.
 - PostgreSQL integration tests cover unregistered, pending-scan, cross-owner, metadata-mismatch and reused object rejection.
 - The registry is not an upload provider. The private storage and malware-scanning adapter remains an explicit external integration and production release blocker.
+
+
+## Farmer compliance expiry lifecycle — 2026-12-23
+
+- Migration `0035_farmer_compliance_expiry_lifecycle.sql` adds persisted `EXPIRED` status and system-attributed expiry events.
+- A scheduled maintenance sweep transitions approved documents past their expiry date in bounded batches, using a PostgreSQL advisory lock and `FOR UPDATE SKIP LOCKED`.
+- Each expiry transition and its system audit event are committed atomically; failures roll back the batch.
+- Added worker tests for missing pool, competing worker, expiry event recording and rollback on audit persistence failure.
+- This completes the backend expiry state transition. Real storage and malware-scanner adapters remain external release blockers.
