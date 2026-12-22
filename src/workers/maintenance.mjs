@@ -29,3 +29,19 @@ export async function runInventoryExpirySweep(pool){
   client.release();
  }
 }
+
+
+export async function runFarmerListingExpirySweep(pool){
+ if(!pool)return {expiredListings:0,skipped:true};
+ const client=await pool.connect();let locked=false,transactionOpen=false;
+ try{
+  const lock=await client.query("SELECT pg_try_advisory_lock(hashtext('kirani:farmer-listing-expiry')) AS locked");
+  locked=lock.rows[0]?.locked===true;
+  if(!locked)return {expiredListings:0,skipped:true};
+  await client.query('BEGIN');transactionOpen=true;
+  const expired=await client.query("UPDATE farmer_listings SET status='EXPIRED' WHERE status='APPROVED' AND expires_on<current_date RETURNING id,tenant_id");
+  await client.query('COMMIT');transactionOpen=false;
+  return {expiredListings:expired.rowCount,skipped:false};
+ }catch(error){if(transactionOpen)await client.query('ROLLBACK');throw error;}
+ finally{if(locked)await client.query("SELECT pg_advisory_unlock(hashtext('kirani:farmer-listing-expiry'))").catch(()=>{});client.release();}
+}
