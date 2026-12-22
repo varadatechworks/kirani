@@ -30,6 +30,9 @@ export default function App() {
   const [orders, setOrders] = useState([]);
   const [dashboard, setDashboard] = useState(null);
   const [procurementReconciliation, setProcurementReconciliation] = useState([]);
+  const [farmerSettlements, setFarmerSettlements] = useState([]);
+  const [activeSettlement, setActiveSettlement] = useState(null);
+  const [settlementBusy, setSettlementBusy] = useState(false);
   const [farmerProfile, setFarmerProfile] = useState(null);
   const [farmerOrders, setFarmerOrders] = useState([]);
   const [farmerRfqs, setFarmerRfqs] = useState([]);
@@ -77,12 +80,15 @@ export default function App() {
         setOrders(Array.isArray(result) ? result : (result?.items || []));
         setDashboard(null);
       } else if (identity.roles?.includes('admin')) {
-        const [result, reconciliation] = await Promise.all([
+        const [result, reconciliation, settlements] = await Promise.all([
           apiRequest('/admin/dashboard', { token: activeToken }),
-          apiRequest('/admin/procurement/reconciliation', { token: activeToken })
+          apiRequest('/admin/procurement/reconciliation', { token: activeToken }),
+          apiRequest('/admin/farmer-settlements', { token: activeToken })
         ]);
         setDashboard(result);
         setProcurementReconciliation(Array.isArray(reconciliation) ? reconciliation : []);
+        setFarmerSettlements(Array.isArray(settlements) ? settlements : []);
+        setActiveSettlement(null);
         setOrders([]); setFarmerOrders([]);
       } else if (identity.roles?.includes('delivery_operator')) {
         const assignments = await apiRequest('/delivery/assignments', { token: activeToken });
@@ -130,6 +136,15 @@ export default function App() {
   }, []);
 
   useEffect(() => { if (token) loadOrders(token); }, [token, loadOrders]);
+
+  const loadSettlementDetail = async settlementId => {
+    setSettlementBusy(true); setError(''); setNotice('');
+    try {
+      const detail = await apiRequest('/admin/farmer-settlements/' + settlementId, { token });
+      setActiveSettlement(detail);
+    } catch (e) { setError(e.message); }
+    finally { setSettlementBusy(false); }
+  };
 
   const cancelCustomerOrder = async orderId => {
     const reason = String(cancellationDrafts[orderId] || '').trim();
@@ -642,6 +657,30 @@ export default function App() {
             <Text style={styles.caption}>Open {money(row.payables?.openMinor, 'INR')} · In settlement {money(row.payables?.inSettlementMinor, 'INR')} · Settled {money(row.payables?.settledMinor, 'INR')} · On hold {money(row.payables?.onHoldMinor, 'INR')}</Text>
           </View>
         </View>)}
+      </View>}
+      {principal?.roles?.includes('admin') && <View style={styles.card}>
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionTitle}>Farmer settlement register</Text>
+          <Text style={styles.caption}>{farmerSettlements.length} batches</Text>
+        </View>
+        <Text style={styles.body}>Review settlement status, maker/checker identities, payment reference and the original payable snapshot. This view is read-only; approvals and payout recording remain controlled finance actions.</Text>
+        {farmerSettlements.length === 0 ? <Text style={styles.body}>No farmer settlement batches have been created.</Text> : farmerSettlements.map(item => <View key={item.id} style={styles.orderCard}>
+          <View style={styles.orderTop}><Text style={styles.orderId}>{item.settlementNumber}</Text><Text style={styles.amount}>{item.status}</Text></View>
+          <Text style={styles.body}>{item.farmerName} · Net {money(item.netMinor, 'INR')}</Text>
+          <Text style={styles.caption}>Gross {money(item.grossMinor, 'INR')} · Deductions {money(item.deductionMinor, 'INR')}{item.bankReference ? ' · Ref '+item.bankReference : ''}</Text>
+          <Button title={activeSettlement?.id === item.id ? 'Details loaded' : 'View audit & payable items'} secondary onPress={() => loadSettlementDetail(item.id)} disabled={settlementBusy} />
+        </View>)}
+        {settlementBusy && <ActivityIndicator color={colors.forest} />}
+        {!!activeSettlement && <View style={styles.message}>
+          <Text style={styles.orderId}>{activeSettlement.settlementNumber} · {activeSettlement.status}</Text>
+          <Text style={styles.caption}>Created by: {activeSettlement.createdBy?.name || '—'} · {activeSettlement.createdAt ? new Date(activeSettlement.createdAt).toLocaleString('en-IN') : '—'}</Text>
+          <Text style={styles.caption}>Approved by: {activeSettlement.approvedBy?.name || 'Not approved'} · {activeSettlement.approvedAt ? new Date(activeSettlement.approvedAt).toLocaleString('en-IN') : '—'}</Text>
+          <Text style={styles.caption}>Paid by: {activeSettlement.paidBy?.name || 'Not recorded'} · {activeSettlement.paidAt ? new Date(activeSettlement.paidAt).toLocaleString('en-IN') : '—'}</Text>
+          <Text style={styles.caption}>Bank / UTR reference: {activeSettlement.bankReference || 'Not recorded'}</Text>
+          <Text style={styles.orderId}>Payable item snapshot ({activeSettlement.items?.length || 0})</Text>
+          {(activeSettlement.items || []).map(item => <Text key={item.payableId} style={styles.caption}>{item.payableId} · {money(item.amountMinor, 'INR')}{item.releasedAt ? ' · Released from cancelled draft' : ''}</Text>)}
+          <Button title="Close settlement detail" secondary onPress={() => setActiveSettlement(null)} />
+        </View>}
       </View>}
       {!!notice && <Message>{notice}</Message>}
       <View style={styles.sectionHead}><Text style={styles.sectionTitle}>{principal?.roles?.includes('admin') ? 'Operations overview' : 'Your orders'}</Text><Button title={refreshing ? 'Refreshing…' : 'Refresh'} secondary onPress={() => loadOrders(token)} disabled={refreshing} /></View>
