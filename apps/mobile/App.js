@@ -29,6 +29,7 @@ export default function App() {
   const [draftToken, setDraftToken] = useState('');
   const [orders, setOrders] = useState([]);
   const [dashboard, setDashboard] = useState(null);
+  const [procurementReconciliation, setProcurementReconciliation] = useState([]);
   const [farmerProfile, setFarmerProfile] = useState(null);
   const [farmerOrders, setFarmerOrders] = useState([]);
   const [farmerRfqs, setFarmerRfqs] = useState([]);
@@ -76,15 +77,22 @@ export default function App() {
         setOrders(Array.isArray(result) ? result : (result?.items || []));
         setDashboard(null);
       } else if (identity.roles?.includes('admin')) {
-        const result = await apiRequest('/admin/dashboard', { token: activeToken });
-        setDashboard(result); setOrders([]); setFarmerOrders([]);
+        const [result, reconciliation] = await Promise.all([
+          apiRequest('/admin/dashboard', { token: activeToken }),
+          apiRequest('/admin/procurement/reconciliation', { token: activeToken })
+        ]);
+        setDashboard(result);
+        setProcurementReconciliation(Array.isArray(reconciliation) ? reconciliation : []);
+        setOrders([]); setFarmerOrders([]);
       } else if (identity.roles?.includes('delivery_operator')) {
         const assignments = await apiRequest('/delivery/assignments', { token: activeToken });
         setDeliveryAssignments(Array.isArray(assignments) ? assignments : []);
+        setProcurementReconciliation([]);
         setActiveDelivery(null); setProcessingJobs([]); setFarmerOrders([]); setDashboard(null); setOrders([]); setError('');
       } else if (identity.roles?.includes('mill_operator')) {
         const jobs = await apiRequest('/mill/processing/jobs', { token: activeToken });
         setProcessingJobs(Array.isArray(jobs) ? jobs : []);
+        setProcurementReconciliation([]);
         setFarmerOrders([]); setFarmerProfile(null); setDashboard(null); setOrders([]); setError('');
       } else if (identity.roles?.includes('farmer')) {
         const [profile, purchaseOrders, rfqs, listings, quoteHistory, complianceDocs] = await Promise.all([
@@ -95,6 +103,7 @@ export default function App() {
           apiRequest('/farmers/me/procurement/quotes', { token: activeToken }),
           apiRequest('/farmers/me/compliance-documents', { token: activeToken })
         ]);
+        setProcurementReconciliation([]);
         setFarmerProfile(profile || null);
         if (profile) setFarmDraft({ farmName: profile.farmName || '', farmType: profile.farmType || 'INDIVIDUAL', village: profile.village || '', taluk: profile.taluk || '', district: profile.district || '', state: profile.state || 'Karnataka', postalCode: profile.postalCode || '', farmArea: profile.farmArea || '', farmAreaUnit: profile.farmAreaUnit || 'ACRE' });
         setFarmerOrders(Array.isArray(purchaseOrders) ? purchaseOrders : []);
@@ -614,6 +623,26 @@ export default function App() {
         <Text style={styles.body}>{principal?.displayName || principal?.name || 'Signed-in account'}</Text>
         <View style={styles.roleRow}>{(principal?.roles || []).map(role => <Text key={role} style={styles.role}>{role}</Text>)}</View>
       </View>
+      {principal?.roles?.includes('admin') && <View style={styles.card}>
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionTitle}>Procurement & payable reconciliation</Text>
+          <Text style={styles.caption}>{procurementReconciliation.length} purchase orders</Text>
+        </View>
+        <Text style={styles.body}>Compare ordered, accepted and received quantities with farmer payable balances. Amounts are reconciled from Kirani records; this is not a bank payout confirmation.</Text>
+        {procurementReconciliation.length === 0 ? <Text style={styles.body}>No procurement orders are available for reconciliation.</Text> : procurementReconciliation.map(row => <View key={row.purchaseOrderId} style={styles.orderCard}>
+          <View style={styles.orderTop}>
+            <Text style={styles.orderId}>{row.poNumber || 'Purchase order'}</Text>
+            <Text style={styles.amount}>{row.status}</Text>
+          </View>
+          <Text style={styles.body}>{row.farmer?.name || 'Farmer'} · {row.lineCount || 0} line(s)</Text>
+          <Text style={styles.caption}>Ordered {row.quantities?.ordered ?? '0'} · Farmer accepted {row.quantities?.farmerAccepted ?? '0'}</Text>
+          <Text style={styles.caption}>Received {row.quantities?.received ?? '0'} · Quality accepted {row.quantities?.qualityAccepted ?? '0'} · Rejected {row.quantities?.rejected ?? '0'}</Text>
+          <View style={styles.message}>
+            <Text style={styles.messageText}>Net payable: {money(row.payables?.netMinor, 'INR')} · Gross: {money(row.payables?.grossMinor, 'INR')}</Text>
+            <Text style={styles.caption}>Open {money(row.payables?.openMinor, 'INR')} · In settlement {money(row.payables?.inSettlementMinor, 'INR')} · Settled {money(row.payables?.settledMinor, 'INR')} · On hold {money(row.payables?.onHoldMinor, 'INR')}</Text>
+          </View>
+        </View>)}
+      </View>}
       {!!notice && <Message>{notice}</Message>}
       <View style={styles.sectionHead}><Text style={styles.sectionTitle}>{principal?.roles?.includes('admin') ? 'Operations overview' : 'Your orders'}</Text><Button title={refreshing ? 'Refreshing…' : 'Refresh'} secondary onPress={() => loadOrders(token)} disabled={refreshing} /></View>
       {!!error && <Message error>{error}</Message>}
