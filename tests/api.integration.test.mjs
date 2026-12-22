@@ -424,6 +424,13 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(payables.status,200);assert.equal(payables.data.length,3);
   const farmerPayables=await call('farmer','/farmers/me/payables');
   assert.equal(farmerPayables.status,200);assert.equal(farmerPayables.data.length,3);
+  for(const payable of farmerPayables.data){
+    assert.equal(typeof payable.id,'string');assert.equal(typeof payable.procurementOrderId,'string');
+    assert.equal(typeof payable.quantityAccepted,'string');assert.equal(typeof payable.grossMinor,'string');
+    assert.equal(typeof payable.deductionMinor,'string');assert.equal(typeof payable.netMinor,'string');
+    assert.ok(['OPEN','IN_SETTLEMENT','SETTLED','ON_HOLD'].includes(payable.status));
+    assert.ok(payable.netMinor==='0'||/^\\d+$/.test(payable.netMinor));
+  }
   const adjustment=await call('admin','/admin/farmer-payables/'+payables.data[0].id+'/adjustments',{method:'POST',body:JSON.stringify({amountMinor:500,reason:'Documented quality handling deduction'})});
   assert.equal(adjustment.status,200);assert.equal(adjustment.data.deductionMinor,'500');
   const cancelledDraft=await call('admin','/admin/farmer-settlements',{method:'POST',body:JSON.stringify({farmerId:userIds.farmer,settlementNumber:'SET-CANCEL-'+randomUUID()})});assert.equal(cancelledDraft.status,200);assert.equal(cancelledDraft.data.status,'DRAFT');
@@ -445,6 +452,16 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(paidSettlement.status,200);assert.equal(paidSettlement.data.status,'PAID');
   const farmerSettlements=await call('farmer','/farmers/me/settlements');
   assert.equal(farmerSettlements.status,200);assert.equal(farmerSettlements.data[0].status,'PAID');
+  const farmerPaidSettlement=farmerSettlements.data[0];
+  assert.equal(typeof farmerPaidSettlement.settlementNumber,'string');
+  assert.equal(typeof farmerPaidSettlement.grossMinor,'string');
+  assert.equal(typeof farmerPaidSettlement.deductionMinor,'string');
+  assert.equal(typeof farmerPaidSettlement.netMinor,'string');
+  assert.equal(typeof farmerPaidSettlement.createdAt,'object');
+  assert.ok(farmerPaidSettlement.paidAt);
+  assert.match(farmerPaidSettlement.bankReference,/^UTR-CI-/);
+  const farmerCannotReadAdminRegister=await call('farmer','/admin/farmer-settlements');
+  assert.equal(farmerCannotReadAdminRegister.status,403);
 
   const stock=(await pool.query('SELECT count(*)::int AS lots,COALESCE(sum(quantity_available),0)::text AS available FROM inventory_lots WHERE tenant_id=$1',[tenant])).rows[0];
   assert.equal(stock.lots,3);assert.equal(stock.available,'8.000');
