@@ -20,6 +20,7 @@ import { handleFinanceRoutes, handleRazorpayWebhook } from './finance/routes.mjs
 import { createRateLimiter } from './security/rate-limit.mjs';
 import { assertProductionSecurityConfig } from './security/config.mjs';
 import { runInventoryExpirySweep } from './workers/maintenance.mjs';
+import { runFarmerListingExpirySweep } from './workers/maintenance.mjs';
 import { runNotificationEmailSweep } from './workers/notifications.mjs';
 
 const maintenanceIntervalMs=Math.max(15_000,Number(process.env.KIRANI_MAINTENANCE_INTERVAL_MS??60_000));
@@ -27,7 +28,7 @@ let maintenanceRunning=false;
 const runMaintenance=async()=>{
  if(!pool||maintenanceRunning)return;
  maintenanceRunning=true;
- try{const result=await runInventoryExpirySweep(pool);if(result.expiredReservations)process.stdout.write(JSON.stringify({event:'maintenance_completed',task:'inventory_reservation_expiry',...result})+'\\n');}
+ try{const result=await runInventoryExpirySweep(pool);if(result.expiredReservations)process.stdout.write(JSON.stringify({event:'maintenance_completed',task:'inventory_reservation_expiry',...result})+'\\n');const listings=await runFarmerListingExpirySweep(pool);if(listings.expiredListings)process.stdout.write(JSON.stringify({event:'maintenance_completed',task:'farmer_listing_expiry',...listings})+'\\n');}
  catch(error){process.stderr.write(JSON.stringify({event:'maintenance_failed',task:'inventory_reservation_expiry',errorCode:error?.code??'MAINTENANCE_ERROR'})+'\\n');}
  try{const email=await runNotificationEmailSweep(pool);if(email.sent||email.failed)process.stdout.write(JSON.stringify({event:'maintenance_completed',task:'notification_email_delivery',...email})+'\\n');}
  catch(error){process.stderr.write(JSON.stringify({event:'maintenance_failed',task:'notification_email_delivery',errorCode:error?.code??'MAINTENANCE_ERROR'})+'\\n');}
@@ -200,13 +201,46 @@ async function route(req,res,cid){
 
   if(method==='GET'&&path==='/api/v1/farmers/me/listings'){
     requireRole(auth,'farmer');const r=await db.query('SELECT fl.*,p.name AS product_name,p.sku FROM farmer_listings fl JOIN products p ON p.id=fl.product_id WHERE fl.tenant_id=$1 AND fl.farmer_id=$2 ORDER BY fl.created_at DESC LIMIT 100',[auth.tenantId,auth.userId]);
-    return send(res,r.rows.map(x=>({id:x.id,productId:x.product_id,productName:x.product_name,sku:x.sku,availableQuantity:x.available_quantity,allocatedQuantity:x.allocated_quantity??0,unitCode:x.unit_code,priceMinor:x.price_minor===null?null:String(x.price_minor),status:x.status,reviewNote:x.review_note,createdAt:x.created_at})),cid);
+    return send(res,r.rows.map(x=>({id:x.id,productId:x.product_id,productName:x.product_name,sku:x.sku,availableQuantity:x.available_quantity,allocatedQuantity:x.allocated_quantity??0,unitCode:x.unit_code,priceMinor:x.price_minor===null?null:String(x.price_minor),status:x.status,reviewNote:x.review_note,expiresOn:x.expires_on?String(x.expires_on).slice(0,10):null,createdAt:x.created_at})),cid);
   }
   if(method==='POST'&&path==='/api/v1/farmers/me/listings'){
     requireRole(auth,'farmer');const b=await bodyJson(req);
     if(!uuid.test(b.productId)||!Number.isFinite(Number(b.availableQuantity))||Number(b.availableQuantity)<=0||Number(b.availableQuantity)>1000000||!b.unitCode)fail(422,'LISTING_VALIDATION','Select a product and enter a valid available quantity and unit.');
-    const r=await transaction(async c=>{const p=await c.query('SELECT id FROM products WHERE id=$1 AND tenant_id=$2 AND active=true',[b.productId,auth.tenantId]);if(!p.rowCount)fail(404,'PRODUCT_NOT_FOUND','The selected product is not available.');const q=await c.query("INSERT INTO farmer_listings(tenant_id,farmer_id,product_id,available_quantity,unit_code,price_minor,status) VALUES($1,$2,$3,$4,$5,$6,'SUBMITTED') RETURNING *",[auth.tenantId,auth.userId,b.productId,Number(b.availableQuantity),String(b.unitCode).toUpperCase(),b.priceMinor??null]);await audit(c,auth,cid,'farmer_listing.submitted','farmer_listing',q.rows[0].id);return q.rows[0];});
+    const r=await transaction(async c=>{const p=await c.query('SELECT id FROM products WHERE id=$1 AND tenant_id=$2 AND active=true',[b.productId,auth.tenantId]);if(!p.rowCount)fail(404,'PRODUCT_NOT_FOUND','The selected product is not available.');const expiresOn=b.expiresOn??new Date(Date.now()+90*86400000).toISOString().slice(0,10);if(typeof expiresOn!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn)||Number.isNaN(Date.parse(expiresOn+'T00:00:00Z'))||new Date(expiresOn+'T00:00:00Z').toISOString().slice(0,10)!==expiresOn||expiresOn<new Date().toISOString().slice(0,10))fail(422,'LISTING_EXPIRY_INVALID','Provide a valid listing expiry date that is today or later.');const q=await c.query("INSERT INTO farmer_listings(tenant_id,farmer_id,product_id,available_quantity,unit_code,price_minor,status,expires_on) VALUES($1,$2,$3,$4,$5,$6,'SUBMITTED',$7) RETURNING *",[auth.tenantId,auth.userId,b.productId,Number(b.availableQuantity),String(b.unitCode).toUpperCase(),b.priceMinor??null,expiresOn]);await audit(c,auth,cid,'farmer_listing.submitted','farmer_listing',q.rows[0].id);return q.rows[0];});
     return send(res,{id:r.id,status:r.status,productId:r.product_id,availableQuantity:r.available_quantity,unitCode:r.unit_code},cid);
+  }
+  const farmerListing=path.match(/^\/api\/v1\/farmers\/me\/listings\/([0-9a-f-]+)$/i);
+  if(method==='PUT'&&farmerListing){
+    requireRole(auth,'farmer');if(!uuid.test(farmerListing[1]))fail(404,'LISTING_NOT_FOUND','Farmer listing was not found.');
+    const b=await bodyJson(req);const quantity=Number(b.availableQuantity);
+    const expiresOn=b.expiresOn;
+    if(!Number.isFinite(quantity)||quantity<=0||quantity>1000000||!(b.priceMinor===null||Number.isSafeInteger(b.priceMinor)&&b.priceMinor>=0)||typeof expiresOn!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn)||Number.isNaN(Date.parse(expiresOn+'T00:00:00Z'))||new Date(expiresOn+'T00:00:00Z').toISOString().slice(0,10)!==expiresOn||expiresOn<new Date().toISOString().slice(0,10))fail(422,'LISTING_UPDATE_INVALID','Provide a valid positive quantity, optional non-negative unit price and a valid expiry date.');
+    const result=await transaction(async c=>{
+      const q=await c.query('SELECT * FROM farmer_listings WHERE id=$1 AND tenant_id=$2 AND farmer_id=$3 FOR UPDATE',[farmerListing[1],auth.tenantId,auth.userId]);
+      if(!q.rowCount)fail(404,'LISTING_NOT_FOUND','Farmer listing was not found.');
+      const current=q.rows[0];
+      if(!['DRAFT','SUBMITTED','CHANGES_REQUESTED','REJECTED','APPROVED'].includes(current.status))fail(409,'LISTING_STATE_CONFLICT','This listing cannot be edited in its current state.');
+      if(Number(current.allocated_quantity??0)>0)fail(409,'LISTING_HAS_ALLOCATIONS','A listing with active purchase-order allocations cannot be edited.');
+      const updated=await c.query("UPDATE farmer_listings SET available_quantity=$1,price_minor=$2,expires_on=$3,status='SUBMITTED',reviewed_by=NULL,reviewed_at=NULL,review_note=NULL WHERE id=$4 AND tenant_id=$5 AND farmer_id=$6 RETURNING *",[quantity,b.priceMinor,expiresOn,farmerListing[1],auth.tenantId,auth.userId]);
+      await audit(c,auth,cid,'farmer_listing.updated','farmer_listing',farmerListing[1],{previousStatus:current.status,availableQuantity:quantity,expiresOn});
+      return updated.rows[0];
+    });
+    return send(res,{id:result.id,status:result.status,availableQuantity:result.available_quantity,allocatedQuantity:result.allocated_quantity,priceMinor:result.price_minor===null?null:String(result.price_minor),expiresOn:String(result.expires_on).slice(0,10)},cid);
+  }
+  const farmerListingWithdraw=path.match(/^\/api\/v1\/farmers\/me\/listings\/([0-9a-f-]+)\/withdraw$/i);
+  if(method==='POST'&&farmerListingWithdraw){
+    requireRole(auth,'farmer');if(!uuid.test(farmerListingWithdraw[1]))fail(404,'LISTING_NOT_FOUND','Farmer listing was not found.');
+    const b=await bodyJson(req);if(typeof b.reason!=='string'||b.reason.trim().length<3||b.reason.trim().length>300)fail(422,'LISTING_WITHDRAWAL_REASON','Provide a withdrawal reason between 3 and 300 characters.');
+    const result=await transaction(async c=>{
+      const q=await c.query('SELECT * FROM farmer_listings WHERE id=$1 AND tenant_id=$2 AND farmer_id=$3 FOR UPDATE',[farmerListingWithdraw[1],auth.tenantId,auth.userId]);
+      if(!q.rowCount)fail(404,'LISTING_NOT_FOUND','Farmer listing was not found.');
+      if(['WITHDRAWN','EXPIRED'].includes(q.rows[0].status))fail(409,'LISTING_STATE_CONFLICT','This listing is already closed.');
+      if(Number(q.rows[0].allocated_quantity??0)>0)fail(409,'LISTING_HAS_ALLOCATIONS','A listing with active purchase-order allocations cannot be withdrawn.');
+      const u=await c.query("UPDATE farmer_listings SET status='WITHDRAWN',review_note=$1 WHERE id=$2 AND tenant_id=$3 AND farmer_id=$4 RETURNING *",[b.reason.trim(),farmerListingWithdraw[1],auth.tenantId,auth.userId]);
+      await audit(c,auth,cid,'farmer_listing.withdrawn','farmer_listing',farmerListingWithdraw[1],{reason:b.reason.trim(),previousStatus:q.rows[0].status});
+      return u.rows[0];
+    });
+    return send(res,{id:result.id,status:result.status,reviewNote:result.review_note},cid);
   }
   if(method==='GET'&&path==='/api/v1/admin/listings'){
     requireRole(auth,'admin');const r=await db.query('SELECT fl.*,p.name AS product_name,u.display_name AS farmer_name FROM farmer_listings fl JOIN products p ON p.id=fl.product_id JOIN users u ON u.id=fl.farmer_id WHERE fl.tenant_id=$1 ORDER BY fl.created_at DESC LIMIT 100',[auth.tenantId]);
