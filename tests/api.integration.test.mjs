@@ -205,6 +205,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
 
   const listing=await call('farmer','/farmers/me/listings',{method:'POST',body:JSON.stringify({productId:product.data.id,availableQuantity:50,unitCode:'KG'})});
   assert.equal(listing.status,200);assert.equal(listing.data.status,'SUBMITTED');
+  const invalidListingExpiry=await call('farmer','/farmers/me/listings',{method:'POST',body:JSON.stringify({productId:product.data.id,availableQuantity:3,unitCode:'KG',expiresOn:'2000-01-01'})});assert.equal(invalidListingExpiry.status,422);assert.equal(invalidListingExpiry.error.code,'LISTING_EXPIRY_INVALID');
   const farmerListingList=await call('farmer','/farmers/me/listings');assert.equal(farmerListingList.status,200);assert.ok(farmerListingList.data.some(x=>x.id===listing.data.id));
 
   const editedListing=await call('farmer','/farmers/me/listings/'+listing.data.id,{method:'PUT',body:JSON.stringify({availableQuantity:55,priceMinor:8250,expiresOn:'2099-12-31'})});
@@ -293,6 +294,12 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(amendAfterAcceptance.status,409);assert.equal(amendAfterAcceptance.error.code,'PROCUREMENT_ORDER_STATE_CONFLICT');
   const allocated=(await pool.query('SELECT allocated_quantity::text AS q FROM farmer_listings WHERE id=$1',[listing.data.id])).rows[0].q;
   assert.equal(allocated,'8.000');
+
+  const editAllocatedListing=await call('farmer','/farmers/me/listings/'+listing.data.id,{method:'PUT',body:JSON.stringify({availableQuantity:60,priceMinor:7000,expiresOn:'2099-12-31'})});
+  assert.equal(editAllocatedListing.status,409);assert.equal(editAllocatedListing.error.code,'LISTING_HAS_ALLOCATIONS');
+  const withdrawAllocatedListing=await call('farmer','/farmers/me/listings/'+listing.data.id+'/withdraw',{method:'POST',body:JSON.stringify({reason:'Cannot withdraw allocated supply'})});
+  assert.equal(withdrawAllocatedListing.status,409);assert.equal(withdrawAllocatedListing.error.code,'LISTING_HAS_ALLOCATIONS');
+
   const invalidReceiptDate=await call('admin','/admin/procurement/orders/'+po.data.id+'/receipts',{method:'POST',body:JSON.stringify({receiptNumber:'GRN-DATE-'+randomUUID(),items:[{procurementOrderItemId:po.data.items[0].id,quantityReceived:1,quantityQualityAccepted:1,quantityRejected:0,lotCode:'LOT-DATE',expiresOn:'2099-02-30'}]})});
   assert.equal(invalidReceiptDate.status,422);assert.equal(invalidReceiptDate.error.code,'GOODS_RECEIPT_EXPIRY_INVALID');
   const firstReceipt=await call('admin','/admin/procurement/orders/'+po.data.id+'/receipts',{method:'POST',body:JSON.stringify({receiptNumber:'GRN-CI-'+randomUUID(),notes:'First partial receipt',items:[{procurementOrderItemId:po.data.items[0].id,quantityReceived:7,quantityQualityAccepted:6,quantityRejected:1,rejectionReason:'Moisture above accepted threshold',lotCode:'LOT-CI-FIRST',expiresOn:'2099-12-31',bestBefore:'2099-06-30'}]})});
