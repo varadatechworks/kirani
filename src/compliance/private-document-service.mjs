@@ -18,7 +18,7 @@ export class PrivateDocumentError extends Error {
 
 function validateUpload({ fileName, contentType, bytes }) {
   if (typeof fileName !== 'string' || !fileName.trim() || fileName.length > 160 ||
-      /[\\/\\\\\\x00-\\x1f\\x7f]/.test(fileName) || fileName.trim() === '.' || fileName.trim() === '..') {
+      /[/////////x00-//x1f//x7f]/.test(fileName) || fileName.trim() === '.' || fileName.trim() === '..') {
     throw new PrivateDocumentError(422, 'DOCUMENT_FILE_NAME_INVALID', 'Provide a safe file name without path components or control characters.');
   }
   if (!Buffer.isBuffer(bytes) || bytes.length < 1 || bytes.length > MAX_BYTES) {
