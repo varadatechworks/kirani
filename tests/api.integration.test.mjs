@@ -425,6 +425,9 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const reopenedPayables=await call('admin','/admin/farmer-payables');assert.equal(reopenedPayables.status,200);assert.equal(reopenedPayables.data.filter(x=>x.status==='OPEN').length,3);
   const settlement=await call('admin','/admin/farmer-settlements',{method:'POST',body:JSON.stringify({farmerId:userIds.farmer,settlementNumber:'SET-CI-'+randomUUID()})});
   assert.equal(settlement.status,200);assert.equal(settlement.data.status,'DRAFT');
+  const settlementDetail=await call('admin','/admin/farmer-settlements/'+settlement.data.id);assert.equal(settlementDetail.status,200);assert.equal(settlementDetail.data.items.length,3);assert.equal(settlementDetail.data.createdBy.id,userIds.admin);assert.ok(settlementDetail.data.items.every(x=>x.releasedAt===null));
+  const farmerSettlementDetail=await call('farmer','/admin/farmer-settlements/'+settlement.data.id);assert.equal(farmerSettlementDetail.status,403);
+  const hiddenSettlementDetail=await call('otherAdmin','/admin/farmer-settlements/'+settlement.data.id);assert.equal(hiddenSettlementDetail.status,404);assert.equal(hiddenSettlementDetail.error.code,'SETTLEMENT_NOT_FOUND');
   const sameMaker=await call('admin','/admin/farmer-settlements/'+settlement.data.id+'/approve',{method:'POST',body:JSON.stringify({})});
   assert.equal(sameMaker.status,403);assert.equal(sameMaker.error.code,'MAKER_CHECKER_REQUIRED');
   const approvedSettlement=await call('admin2','/admin/farmer-settlements/'+settlement.data.id+'/approve',{method:'POST',body:JSON.stringify({})});
