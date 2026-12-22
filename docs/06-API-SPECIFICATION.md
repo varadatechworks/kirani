@@ -14,6 +14,15 @@
 - Use If-Match/ETag or version field for mutable resources to prevent lost updates.
 - APIs return stable error codes and correlation ID; never leak stack traces or provider secrets.
 
+## Farmer compliance documents
+
+- \`GET /farmers/me/compliance-documents\` — list the authenticated farmer's submitted documents and effective expiry status.
+- \`POST /farmers/me/compliance-documents\` — submit document metadata (\`documentType\`, \`storageObjectId\`, \`fileName\`, \`contentType\`, \`sizeBytes\`, optional \`expiresOn\` and \`notes\`). Allowed types: \`LAND_RECORD\`, \`FARM_REGISTRATION\`, \`FPO_REGISTRATION\`, \`BANK_PROOF\`, \`TAX_REGISTRATION\`, \`OTHER\`; allowed content types: PDF, JPEG and PNG; maximum size 10 MB.
+- \`GET /admin/farmer-compliance-documents\` — tenant-scoped review queue and document status.
+- \`POST /admin/farmer-compliance-documents/:id/decision\` — approve or reject a pending document with a mandatory reason. The submitter cannot review their own document; repeated decisions conflict.
+- Document events record submission and every review decision. Approved documents past \`expiresOn\` are returned as \`EXPIRED\` and cannot be newly approved.
+- \`storageObjectId\` is an opaque UUID for a private object created by the trusted upload service. This API deliberately does not expose public URLs or accept file bytes. The private upload service and malware/content scanning must be integrated before production document uploads are enabled; metadata submission alone is not proof that a file was uploaded or scanned.
+
 ## 2. Standard response envelopes
 
 Success:
