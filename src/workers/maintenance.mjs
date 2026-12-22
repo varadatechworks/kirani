@@ -45,3 +45,22 @@ export async function runFarmerListingExpirySweep(pool){
  }catch(error){if(transactionOpen)await client.query('ROLLBACK');throw error;}
  finally{if(locked)await client.query("SELECT pg_advisory_unlock(hashtext('kirani:farmer-listing-expiry'))").catch(()=>{});client.release();}
 }
+
+
+export async function runFarmerComplianceExpirySweep(pool){
+ if(!pool)return {expiredDocuments:0,skipped:true};
+ const client=await pool.connect();let locked=false,transactionOpen=false;
+ try{
+  const lock=await client.query("SELECT pg_try_advisory_lock(hashtext('kirani:farmer-compliance-expiry')) AS locked");
+  locked=lock.rows[0]?.locked===true;
+  if(!locked)return {expiredDocuments:0,skipped:true};
+  await client.query('BEGIN');transactionOpen=true;
+  const expired=await client.query("WITH due AS (SELECT id,tenant_id FROM farmer_compliance_documents WHERE status='APPROVED' AND expires_on<current_date ORDER BY expires_on,id LIMIT 500 FOR UPDATE SKIP LOCKED) UPDATE farmer_compliance_documents d SET status='EXPIRED',updated_at=now() FROM due WHERE d.id=due.id AND d.tenant_id=due.tenant_id RETURNING d.id,d.tenant_id");
+  for(const document of expired.rows){
+   await client.query("INSERT INTO farmer_compliance_document_events(tenant_id,document_id,actor_id,actor_type,event_type,reason) VALUES($1,$2,NULL,'SYSTEM','EXPIRED','Document expiry date elapsed; approval is no longer valid')",[document.tenant_id,document.id]);
+  }
+  await client.query('COMMIT');transactionOpen=false;
+  return {expiredDocuments:expired.rowCount,skipped:false};
+ }catch(error){if(transactionOpen)await client.query('ROLLBACK');throw error;}
+ finally{if(locked)await client.query("SELECT pg_advisory_unlock(hashtext('kirani:farmer-compliance-expiry'))").catch(()=>{});client.release();}
+}
