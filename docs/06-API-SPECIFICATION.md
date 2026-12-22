@@ -22,6 +22,12 @@
 - POST /farmers/me/listings/:id/withdraw requires a reason and withdraws an unallocated listing.
 - Approved listings past their expiry date are automatically transitioned to EXPIRED by the maintenance sweep. Existing procurement allocations are not silently released.
 
+## Mobile finance settlement workspace
+
+- The admin mobile workspace consumes the existing `GET /admin/farmer-settlements` register and `GET /admin/farmer-settlements/{settlementId}` audit detail endpoints.
+- It displays settlement status, gross/deductions/net, bank reference, creator/approver/payment recorder identities and timestamps, and the immutable payable item snapshot including released historical items.
+- This mobile increment is read-only. It does not bypass maker-checker approval or record a bank payout. Those actions continue to use the finance API's role, state and audit validations.
+
 ## Farmer settlement reconciliation detail
 
 - `GET /admin/farmer-settlements/{settlementId}` returns a tenant-scoped settlement record, maker/checker/payment actor names and timestamps, bank/UTR reference, and the immutable payable-item snapshot.
