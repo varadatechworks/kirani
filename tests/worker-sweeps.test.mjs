@@ -222,7 +222,7 @@ function farmerListingExpiryPool({ locked = true, rowCount = 2, failOn = '' } = 
       state.queries.push(sql);
       if (sql.includes('pg_try_advisory_lock')) return { rows: [{ locked }] };
       if (failOn && sql.includes(failOn)) throw new Error('listing expiry query failed');
-      if (sql.includes("UPDATE farmer_listings SET status='EXPIRED'")) return { rows: [], rowCount };
+      if (sql.includes("UPDATE farmer_listings l SET status='EXPIRED'")) return { rows: [], rowCount };
       return { rows: [], rowCount: 1 };
     },
     release() { state.released = true; }
@@ -247,7 +247,7 @@ test('farmer listing expiry worker expires approved past-date listings under adv
 });
 
 test('farmer listing expiry worker rolls back on database failure and releases resources', async () => {
-  const fixture = farmerListingExpiryPool({ failOn: "UPDATE farmer_listings SET status='EXPIRED'" });
+  const fixture = farmerListingExpiryPool({ failOn: "UPDATE farmer_listings l SET status='EXPIRED'" });
   await assert.rejects(() => runFarmerListingExpirySweep(fixture.pool), /listing expiry query failed/);
   assert.ok(fixture.state.queries.includes('ROLLBACK'));
   assert.ok(fixture.state.queries.some(sql => sql.includes('pg_advisory_unlock')));
