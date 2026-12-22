@@ -240,3 +240,6 @@ Verification: mobile validation, backend CI and CodeQL passed for the payable-re
 - Farmer workspace explicitly explains expired and rejected states, including the need to prepare a corrected/new document.
 - UI contract tests assert the filter options, status messaging and that secure upload remains disabled until provider integration is available.
 - This is a status/review UX improvement only. It does not add document download, public links or file upload capabilities.
+
+
+- Native farmer mobile workspace now explicitly explains expired and rejected compliance document states, including next-step guidance. A mobile source-contract test guards these messages. Secure file upload remains disabled in the mobile client until private storage and scanning are integrated.
