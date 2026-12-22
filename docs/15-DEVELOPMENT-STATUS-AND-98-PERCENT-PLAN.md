@@ -1,6 +1,6 @@
 # Kirani Development Status and 98% Completion Plan
 
-**Assessment date:** 2026-12-05  
+**Assessment date:** 2026-12-23  
 **Assessed branch:** `feat/phase-1-foundation`  
 **Release baseline:** `main`  
 **Assessment type:** Repository/documentation and available CI evidence review  
@@ -25,6 +25,14 @@ Links:
 - [Backend CI #635](https://github.com/varadatechworks/kirani/actions/runs/47535461154)
 
 These are point-in-time runs, not proof that every later commit or every workflow is green. Re-check the branch's latest run before release.
+
+## Latest verified development increment — 2026-12-23
+
+- Branch head includes the admin mobile procurement-to-payable reconciliation workspace. It calls the tenant-scoped `GET /api/v1/admin/procurement/reconciliation` endpoint and presents PO status, farmer, ordered/accepted/received/quality-accepted/rejected quantities, gross/net payable and open/in-settlement/settled/on-hold balances.
+- The mobile screen explicitly labels the figures as Kirani record reconciliation, not bank payout confirmation. It does not create a payout or replace finance maker-checker approval.
+- A source-contract test protects the mobile endpoint binding, admin-only presentation and displayed reconciliation fields. The new commit's CI result must be checked before this increment is marked verified.
+- The finance web dashboard and reconciliation API were added in commits `dd3fe5a`, `1f44e28`, `b49bc98`, `a1a7d38` and `33f0d97`. CI and CodeQL both passed for `33f0d97e85d451ae05e4ad847e72f8374e7250cf` (Kirani CI run [51159766044](https://github.com/varadatechworks/kirani/actions/runs/51159766044), CodeQL [51159766194](https://github.com/varadatechworks/kirani/actions/runs/51159766194)).
+- Current feature-branch mobile commits: `f026fe7` (admin reconciliation workspace) and `bdb4bcd` (mobile workspace contract tests). The subsequent CI run is the evidence gate for these changes.
 
 ## 2. Requirement-area status
 
