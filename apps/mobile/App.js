@@ -339,7 +339,7 @@ export default function App() {
     if (!Number.isFinite(quantity) || quantity <= 0 || quantity > Number(rfq.requestedQuantity)) { setError('Enter a valid offer quantity within the requested amount.'); return; }
     if (!Number.isFinite(price) || price < 0 || !Number.isSafeInteger(Math.round(price * 100))) { setError('Enter a valid unit price in rupees.'); return; }
     const expectedDeliveryDate = draft.expectedDeliveryDate || rfq.expectedDeliveryDate;
-    const parsedDeliveryDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(expectedDeliveryDate) ? new Date(expectedDeliveryDate + 'T00:00:00Z') : null;
+    const parsedDeliveryDate = /^\d{4}-\d{2}-\d{2}$/.test(expectedDeliveryDate) ? new Date(expectedDeliveryDate + 'T00:00:00Z') : null;
     if (!parsedDeliveryDate || Number.isNaN(parsedDeliveryDate.getTime()) || parsedDeliveryDate.toISOString().slice(0, 10) !== expectedDeliveryDate || expectedDeliveryDate > rfq.expectedDeliveryDate) { setError('Choose a valid delivery date no later than the buyer’s requested date.'); return; }
     setFarmerBusy(true); setError(''); setNotice('');
     try {
