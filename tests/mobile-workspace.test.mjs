@@ -42,3 +42,14 @@ test('farmer mobile workspace loads and displays own settlement and payment hist
   }
   assert.match(source, /No settlements have been recorded for your farm yet/);
 });
+
+
+test('farmer mobile workspace loads and displays the farmer-scoped payable register', () => {
+  assert.match(source, /apiRequest\('\/farmers\/me\/payables', \{ token: activeToken \}\)/);
+  assert.match(source, /setFarmerPayables\(Array\.isArray\(payables\) \? payables : \[\]\)/);
+  assert.match(source, /My payable register/);
+  for (const field of ['quantityAccepted', 'grossMinor', 'deductionMinor', 'netMinor', 'procurementOrderId']) {
+    assert.ok(source.includes(field), 'farmer payable register should display ' + field);
+  }
+  assert.match(source, /No farmer payables have been generated yet/);
+});
