@@ -32,6 +32,7 @@ export default function App() {
   const [farmerProfile, setFarmerProfile] = useState(null);
   const [farmerOrders, setFarmerOrders] = useState([]);
   const [farmerRfqs, setFarmerRfqs] = useState([]);
+  const [farmerQuoteHistory, setFarmerQuoteHistory] = useState([]);
   const [farmerListings, setFarmerListings] = useState([]);
   const [farmerQuoteDrafts, setFarmerQuoteDrafts] = useState({});
   const [processingJobs, setProcessingJobs] = useState([]);
@@ -84,17 +85,19 @@ export default function App() {
         setProcessingJobs(Array.isArray(jobs) ? jobs : []);
         setFarmerOrders([]); setFarmerProfile(null); setDashboard(null); setOrders([]); setError('');
       } else if (identity.roles?.includes('farmer')) {
-        const [profile, purchaseOrders, rfqs, listings] = await Promise.all([
+        const [profile, purchaseOrders, rfqs, listings, quoteHistory] = await Promise.all([
           apiRequest('/farmers/me/profile', { token: activeToken }),
           apiRequest('/farmers/me/procurement-orders', { token: activeToken }),
           apiRequest('/farmers/me/procurement/rfqs', { token: activeToken }),
-          apiRequest('/farmers/me/listings', { token: activeToken })
+          apiRequest('/farmers/me/listings', { token: activeToken }),
+          apiRequest('/farmers/me/procurement/quotes', { token: activeToken })
         ]);
         setFarmerProfile(profile || null);
         if (profile) setFarmDraft({ farmName: profile.farmName || '', farmType: profile.farmType || 'INDIVIDUAL', village: profile.village || '', taluk: profile.taluk || '', district: profile.district || '', state: profile.state || 'Karnataka', postalCode: profile.postalCode || '', farmArea: profile.farmArea || '', farmAreaUnit: profile.farmAreaUnit || 'ACRE' });
         setFarmerOrders(Array.isArray(purchaseOrders) ? purchaseOrders : []);
         setFarmerRfqs(Array.isArray(rfqs) ? rfqs : []);
         setFarmerListings(Array.isArray(listings) ? listings : []);
+        setFarmerQuoteHistory(Array.isArray(quoteHistory) ? quoteHistory : []);
         setDashboard(null); setOrders([]); setError('');
       } else {
         setDashboard(null); setOrders([]); setFarmerOrders([]);
@@ -336,12 +339,13 @@ export default function App() {
     if (!Number.isFinite(quantity) || quantity <= 0 || quantity > Number(rfq.requestedQuantity)) { setError('Enter a valid offer quantity within the requested amount.'); return; }
     if (!Number.isFinite(price) || price < 0 || !Number.isSafeInteger(Math.round(price * 100))) { setError('Enter a valid unit price in rupees.'); return; }
     const expectedDeliveryDate = draft.expectedDeliveryDate || rfq.expectedDeliveryDate;
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expectedDeliveryDate) || expectedDeliveryDate > rfq.expectedDeliveryDate) { setError('Choose a delivery date no later than the buyer’s requested date.'); return; }
+    const parsedDeliveryDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(expectedDeliveryDate) ? new Date(expectedDeliveryDate + 'T00:00:00Z') : null;
+    if (!parsedDeliveryDate || Number.isNaN(parsedDeliveryDate.getTime()) || parsedDeliveryDate.toISOString().slice(0, 10) !== expectedDeliveryDate || expectedDeliveryDate > rfq.expectedDeliveryDate) { setError('Choose a valid delivery date no later than the buyer’s requested date.'); return; }
     setFarmerBusy(true); setError(''); setNotice('');
     try {
       await apiRequest('/farmers/me/procurement/rfqs/' + rfq.id + '/quotes', { token, method: 'POST', body: { listingId: listing.id, offeredQuantity: quantity, unitPriceMinor: Math.round(price * 100), expectedDeliveryDate } });
-      const [rfqs, orders] = await Promise.all([apiRequest('/farmers/me/procurement/rfqs', { token }), apiRequest('/farmers/me/procurement-orders', { token })]);
-      setFarmerRfqs(Array.isArray(rfqs) ? rfqs : []); setFarmerOrders(Array.isArray(orders) ? orders : []);
+      const [rfqs, orders, quoteHistory] = await Promise.all([apiRequest('/farmers/me/procurement/rfqs', { token }), apiRequest('/farmers/me/procurement-orders', { token }), apiRequest('/farmers/me/procurement/quotes', { token })]);
+      setFarmerRfqs(Array.isArray(rfqs) ? rfqs : []); setFarmerOrders(Array.isArray(orders) ? orders : []); setFarmerQuoteHistory(Array.isArray(quoteHistory) ? quoteHistory : []);
       setNotice('Quotation submitted to Kirani procurement.');
     } catch (e) { setError(e.message); }
     finally { setFarmerBusy(false); }
@@ -350,7 +354,7 @@ export default function App() {
     setFarmerBusy(true); setError(''); setNotice('');
     try {
       await apiRequest('/farmers/me/procurement/rfqs/' + rfq.id + '/withdraw', { token, method: 'POST', body: {} });
-      const rfqs = await apiRequest('/farmers/me/procurement/rfqs', { token }); setFarmerRfqs(Array.isArray(rfqs) ? rfqs : []);
+      const [rfqs, quoteHistory] = await Promise.all([apiRequest('/farmers/me/procurement/rfqs', { token }), apiRequest('/farmers/me/procurement/quotes', { token })]); setFarmerRfqs(Array.isArray(rfqs) ? rfqs : []); setFarmerQuoteHistory(Array.isArray(quoteHistory) ? quoteHistory : []);
       setNotice('Quotation withdrawn successfully.');
     } catch (e) { setError(e.message); }
     finally { setFarmerBusy(false); }
@@ -376,7 +380,7 @@ export default function App() {
     } finally {
       await SecureStore.deleteItemAsync(TOKEN_KEY);
       setToken(null); setPrincipal(null); setOrders([]); setDashboard(null);
-      setFarmerProfile(null); setFarmerOrders([]); setFarmerRfqs([]); setFarmerListings([]); setFarmerQuoteDrafts({}); setProcessingJobs([]); setDeliveryAssignments([]);
+      setFarmerProfile(null); setFarmerOrders([]); setFarmerRfqs([]); setFarmerQuoteHistory([]); setFarmerListings([]); setFarmerQuoteDrafts({}); setProcessingJobs([]); setDeliveryAssignments([]);
       setActiveDelivery(null); setActiveProcessingJob(null); setBusy(false);
     }
   };
@@ -463,6 +467,15 @@ export default function App() {
         <Text style={styles.caption}>Profile status: {farmerProfile?.verificationStatus || 'Not submitted'}</Text>
         {!!farmerProfile?.verificationNote && <Message>{farmerProfile.verificationNote}</Message>}
         <Button title={farmerBusy ? 'Saving…' : 'Submit farm profile'} onPress={saveFarmerProfile} disabled={farmerBusy} />
+      </View>}
+      {principal?.roles?.includes('farmer') && <View style={styles.card}>
+        <View style={styles.sectionHead}><Text style={styles.sectionTitle}>My quotation history</Text><Text style={styles.caption}>{farmerQuoteHistory.length} offers</Text></View>
+        {farmerQuoteHistory.length === 0 ? <Text style={styles.body}>Your submitted, awarded and withdrawn quotations will appear here.</Text> : farmerQuoteHistory.map(quote => <View key={quote.id} style={styles.orderCard}>
+          <Text style={styles.orderId}>{quote.rfqNumber} · {quote.productName}</Text>
+          <Text style={styles.caption}>Offer: {quote.offeredQuantity} · {money(quote.unitPriceMinor,'INR')} per unit · {quote.status}</Text>
+          <Text style={styles.caption}>RFQ: {quote.rfqStatus} · Delivery: {quote.expectedDeliveryDate}</Text>
+          {!!quote.notes && <Text style={styles.caption}>{quote.notes}</Text>}
+        </View>)}
       </View>}
       {principal?.roles?.includes('farmer') && <View style={styles.card}>
         <View style={styles.sectionHead}><Text style={styles.sectionTitle}>Open procurement requests</Text><Button title="Refresh" secondary onPress={() => loadOrders(token)} disabled={refreshing || farmerBusy} /></View>
