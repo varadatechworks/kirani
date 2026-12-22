@@ -20,7 +20,7 @@ import { handleFinanceRoutes, handleRazorpayWebhook } from './finance/routes.mjs
 import { createRateLimiter } from './security/rate-limit.mjs';
 import { assertProductionSecurityConfig } from './security/config.mjs';
 import { runInventoryExpirySweep } from './workers/maintenance.mjs';
-import { runFarmerListingExpirySweep } from './workers/maintenance.mjs';
+import { runFarmerListingExpirySweep, runFarmerComplianceExpirySweep } from './workers/maintenance.mjs';
 import { runNotificationEmailSweep } from './workers/notifications.mjs';
 
 const maintenanceIntervalMs=Math.max(15_000,Number(process.env.KIRANI_MAINTENANCE_INTERVAL_MS??60_000));
@@ -28,7 +28,7 @@ let maintenanceRunning=false;
 const runMaintenance=async()=>{
  if(!pool||maintenanceRunning)return;
  maintenanceRunning=true;
- try{const result=await runInventoryExpirySweep(pool);if(result.expiredReservations)process.stdout.write(JSON.stringify({event:'maintenance_completed',task:'inventory_reservation_expiry',...result})+'\\n');const listings=await runFarmerListingExpirySweep(pool);if(listings.expiredListings)process.stdout.write(JSON.stringify({event:'maintenance_completed',task:'farmer_listing_expiry',...listings})+'\\n');}
+ try{const result=await runInventoryExpirySweep(pool);if(result.expiredReservations)process.stdout.write(JSON.stringify({event:'maintenance_completed',task:'inventory_reservation_expiry',...result})+'\\n');const listings=await runFarmerListingExpirySweep(pool);if(listings.expiredListings)process.stdout.write(JSON.stringify({event:'maintenance_completed',task:'farmer_listing_expiry',...listings})+'\\n');const documents=await runFarmerComplianceExpirySweep(pool);if(documents.expiredDocuments)process.stdout.write(JSON.stringify({event:'maintenance_completed',task:'farmer_compliance_expiry',...documents})+'\\n');}
  catch(error){process.stderr.write(JSON.stringify({event:'maintenance_failed',task:'inventory_reservation_expiry',errorCode:error?.code??'MAINTENANCE_ERROR'})+'\\n');}
  try{const email=await runNotificationEmailSweep(pool);if(email.sent||email.failed)process.stdout.write(JSON.stringify({event:'maintenance_completed',task:'notification_email_delivery',...email})+'\\n');}
  catch(error){process.stderr.write(JSON.stringify({event:'maintenance_failed',task:'notification_email_delivery',errorCode:error?.code??'MAINTENANCE_ERROR'})+'\\n');}
