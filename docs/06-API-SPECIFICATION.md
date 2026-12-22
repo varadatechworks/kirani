@@ -22,6 +22,12 @@
 - POST /farmers/me/listings/:id/withdraw requires a reason and withdraws an unallocated listing.
 - Approved listings past their expiry date are automatically transitioned to EXPIRED by the maintenance sweep. Existing procurement allocations are not silently released.
 
+## Farmer settlement reconciliation detail
+
+- `GET /admin/farmer-settlements/{settlementId}` returns a tenant-scoped settlement record, maker/checker/payment actor names and timestamps, bank/UTR reference, and the immutable payable-item snapshot.
+- Each item includes its payable ID, snapshotted amount and whether it was released from a cancelled draft. Released historical items remain visible for audit but are not active allocations.
+- Cross-tenant and non-admin access is denied using the same object-hiding and role rules as the settlement register.
+
 ## Farmer settlement batch cancellation
 
 - `POST /admin/farmer-settlements/{settlementId}/cancel` cancels a DRAFT settlement only. The request must include a 5–500 character `reason`. The operation is transactional: the batch is marked `CANCELLED` and its `IN_SETTLEMENT` payable items are returned to `OPEN`; approved or paid settlements cannot be cancelled through this endpoint. The cancellation is audited with the reason and number of reopened payables. Historical settlement items are retained with `released_at` set, allowing the reopened payable to be included in a later settlement without deleting the original audit trail.
