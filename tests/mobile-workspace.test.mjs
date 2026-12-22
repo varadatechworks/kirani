@@ -16,3 +16,18 @@ test('admin mobile reconciliation exposes quantity and payable balance categorie
   }
   assert.match(source, /not a bank payout confirmation/);
 });
+
+
+test('admin mobile finance workspace loads settlement register and tenant-scoped audit detail', () => {
+  assert.match(source, /apiRequest\('\/admin\/farmer-settlements', \{ token: activeToken \}\)/);
+  assert.match(source, /apiRequest\('\/admin\/farmer-settlements\/' \+ settlementId, \{ token \}\)/);
+  assert.match(source, /Farmer settlement register/);
+  assert.match(source, /View audit & payable items/);
+});
+
+test('mobile settlement audit detail exposes maker, checker, payment and released item history', () => {
+  for (const field of ['createdBy?.name', 'approvedBy?.name', 'paidBy?.name', 'bankReference', 'approvedAt', 'paidAt', 'releasedAt']) {
+    assert.ok(source.includes(field), 'settlement detail should display ' + field);
+  }
+  assert.match(source, /read-only; approvals and payout recording remain controlled finance actions/);
+});
