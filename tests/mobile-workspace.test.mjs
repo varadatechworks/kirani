@@ -31,3 +31,14 @@ test('mobile settlement audit detail exposes maker, checker, payment and release
   }
   assert.match(source, /read-only; approvals and payout recording remain controlled finance actions/);
 });
+
+
+test('farmer mobile workspace loads and displays own settlement and payment history', () => {
+  assert.match(source, /apiRequest\('\/farmers\/me\/settlements', \{ token: activeToken \}\)/);
+  assert.match(source, /setFarmerSettlementHistory\(Array\.isArray\(settlementHistory\) \? settlementHistory : \[\]\)/);
+  assert.match(source, /My settlements & payments/);
+  for (const field of ['settlementNumber', 'grossMinor', 'deductionMinor', 'netMinor', 'bankReference', 'paidAt']) {
+    assert.ok(source.includes(field), 'farmer settlement history should display ' + field);
+  }
+  assert.match(source, /No settlements have been recorded for your farm yet/);
+});
