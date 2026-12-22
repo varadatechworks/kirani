@@ -44,7 +44,8 @@ export default function App() {
   const [basket, setBasket] = useState({});
   const [addresses, setAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState('');
-  const [addressDraft, setAddressDraft] = useState({ label: 'Home', recipientName: '', phone: '', line1: '', locality: '', city: '', state: 'Karnataka', postalCode: '', isDefault: true });
+  const [addressDraft, setAddressDraft] = useState({ label: 'Home', recipientName: '', phone: '', line1: '', line2: '', landmark: '', locality: '', city: '', state: 'Karnataka', postalCode: '', isDefault: true });
+  const [editingAddressId, setEditingAddressId] = useState('');
   const [activeCycleId, setActiveCycleId] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [orderPreview, setOrderPreview] = useState(null);
@@ -175,9 +176,39 @@ export default function App() {
   const saveAddress = async () => {
     setCheckoutBusy(true); setError(''); setNotice('');
     try {
-      const saved = await apiRequest('/customers/me/addresses', { token, method: 'POST', body: addressDraft });
+      const saved = await apiRequest(editingAddressId ? '/customers/me/addresses/' + editingAddressId : '/customers/me/addresses', { token, method: editingAddressId ? 'PUT' : 'POST', body: addressDraft });
       const list = await apiRequest('/customers/me/addresses', { token });
-      setAddresses(Array.isArray(list) ? list : []); setSelectedAddressId(saved.id); setNotice('Delivery address saved securely.');
+      setAddresses(Array.isArray(list) ? list : []); setSelectedAddressId(saved.id); setEditingAddressId('');
+      setAddressDraft({ label: 'Home', recipientName: '', phone: '', line1: '', line2: '', landmark: '', locality: '', city: '', state: 'Karnataka', postalCode: '', isDefault: false });
+      setOrderPreview(null); setNotice(editingAddressId ? 'Delivery address updated securely.' : 'Delivery address saved securely.');
+    } catch (e) { setError(e.message); }
+    finally { setCheckoutBusy(false); }
+  };
+  const editAddress = address => {
+    setEditingAddressId(address.id); setSelectedAddressId(address.id); setOrderPreview(null);
+    setAddressDraft({ label: address.label || 'Home', recipientName: address.recipientName || '', phone: address.phone || '', line1: address.line1 || '', line2: address.line2 || '', landmark: address.landmark || '', locality: address.locality || '', city: address.city || '', state: address.state || 'Karnataka', postalCode: address.postalCode || '', isDefault: Boolean(address.isDefault) });
+  };
+  const archiveAddress = address => Alert.alert('Remove delivery address?', 'This address will be archived. Existing orders keep their saved delivery-address snapshot.', [
+    { text: 'Keep address', style: 'cancel' },
+    { text: 'Remove', style: 'destructive', onPress: async () => {
+      setCheckoutBusy(true); setError(''); setNotice('');
+      try {
+        await apiRequest('/customers/me/addresses/' + address.id, { token, method: 'DELETE' });
+        const list = await apiRequest('/customers/me/addresses', { token });
+        setAddresses(Array.isArray(list) ? list : []);
+        if (selectedAddressId === address.id) setSelectedAddressId(list.find(item => item.isDefault)?.id || list[0]?.id || '');
+        if (editingAddressId === address.id) { setEditingAddressId(''); setAddressDraft({ label: 'Home', recipientName: '', phone: '', line1: '', line2: '', landmark: '', locality: '', city: '', state: 'Karnataka', postalCode: '', isDefault: false }); }
+        setOrderPreview(null); setNotice('Delivery address removed. Existing orders are unchanged.');
+      } catch (e) { setError(e.message); }
+      finally { setCheckoutBusy(false); }
+    } }
+  ]);
+  const makeDefaultAddress = async address => {
+    setCheckoutBusy(true); setError(''); setNotice('');
+    try {
+      await apiRequest('/customers/me/addresses/' + address.id, { token, method: 'PUT', body: { ...address, isDefault: true } });
+      const list = await apiRequest('/customers/me/addresses', { token }); setAddresses(Array.isArray(list) ? list : []);
+      setNotice('Default delivery address updated.');
     } catch (e) { setError(e.message); }
     finally { setCheckoutBusy(false); }
   };
@@ -421,12 +452,16 @@ export default function App() {
       {principal?.roles?.includes('customer') && <View style={styles.card}>
         <View style={styles.sectionHead}><Text style={styles.sectionTitle}>Review & place order</Text><Button title={checkoutBusy ? 'Loading…' : 'Load checkout'} secondary onPress={loadCheckout} disabled={checkoutBusy} /></View>
         <Text style={styles.body}>Select a saved delivery address and date. Kirani recalculates prices on the server before placement.</Text>
-        {addresses.map(address => <Pressable key={address.id} accessibilityRole="radio" accessibilityState={{ checked: selectedAddressId === address.id }} onPress={() => { setSelectedAddressId(address.id); setOrderPreview(null); }} style={[styles.orderCard, selectedAddressId === address.id && { borderColor: colors.forest, borderWidth: 2 }]}>
-          <Text style={styles.orderId}>{address.label} {address.isDefault ? '· Default' : ''}</Text><Text style={styles.caption}>{address.recipientName} · {address.phone}</Text><Text style={styles.caption}>{address.line1}, {address.locality}, {address.city} - {address.postalCode}</Text>
-        </Pressable>)}
-        <Text style={styles.fieldLabel}>Add a delivery address</Text>
-        {Object.entries({ label: 'Address label', recipientName: 'Recipient name', phone: 'Phone number', line1: 'House / street / address', locality: 'Locality', city: 'City', state: 'State', postalCode: '6-digit PIN code' }).map(([key,label]) => <View key={key}><Text style={styles.fieldLabel}>{label}</Text><TextInput style={styles.input} value={addressDraft[key]} onChangeText={value => setAddressDraft(current => ({ ...current, [key]: value }))} keyboardType={key === 'phone' || key === 'postalCode' ? 'phone-pad' : 'default'} maxLength={key === 'postalCode' ? 6 : 200} /></View>)}
-        <Button title={checkoutBusy ? 'Saving…' : 'Save delivery address'} secondary onPress={saveAddress} disabled={checkoutBusy} />
+        {addresses.map(address => <View key={address.id} style={[styles.orderCard, selectedAddressId === address.id && { borderColor: colors.forest, borderWidth: 2 }]}>
+          <Pressable accessibilityRole="radio" accessibilityState={{ checked: selectedAddressId === address.id }} onPress={() => { setSelectedAddressId(address.id); setOrderPreview(null); }}>
+            <Text style={styles.orderId}>{address.label} {address.isDefault ? '· Default' : ''}</Text><Text style={styles.caption}>{address.recipientName} · {address.phone}</Text><Text style={styles.caption}>{address.line1}{address.line2 ? ', ' + address.line2 : ''}{address.landmark ? ', near ' + address.landmark : ''}, {address.locality}, {address.city} - {address.postalCode}</Text>
+          </Pressable>
+          <View style={styles.orderTop}><View style={{ flex: 1 }}><Button title="Edit" secondary onPress={() => editAddress(address)} disabled={checkoutBusy} /></View><View style={{ flex: 1 }}><Button title="Remove" secondary onPress={() => archiveAddress(address)} disabled={checkoutBusy} /></View>{!address.isDefault && <View style={{ flex: 1 }}><Button title="Make default" secondary onPress={() => makeDefaultAddress(address)} disabled={checkoutBusy} /></View>}</View>
+        </View>)}
+        <Text style={styles.fieldLabel}>{editingAddressId ? 'Edit delivery address' : 'Add a delivery address'}</Text>
+        {Object.entries({ label: 'Address label', recipientName: 'Recipient name', phone: 'Phone number', line1: 'House / street / address', line2: 'Address line 2 (optional)', landmark: 'Landmark (optional)', locality: 'Locality', city: 'City', state: 'State', postalCode: '6-digit PIN code' }).map(([key,label]) => <View key={key}><Text style={styles.fieldLabel}>{label}</Text><TextInput style={styles.input} value={addressDraft[key]} onChangeText={value => setAddressDraft(current => ({ ...current, [key]: value }))} keyboardType={key === 'phone' || key === 'postalCode' ? 'phone-pad' : 'default'} maxLength={key === 'postalCode' ? 6 : 200} /></View>)}
+        <Button title={checkoutBusy ? 'Saving…' : editingAddressId ? 'Update delivery address' : 'Save delivery address'} secondary onPress={saveAddress} disabled={checkoutBusy} />
+        {!!editingAddressId && <Button title="Cancel address edit" secondary onPress={() => { setEditingAddressId(''); setAddressDraft({ label: 'Home', recipientName: '', phone: '', line1: '', line2: '', landmark: '', locality: '', city: '', state: 'Karnataka', postalCode: '', isDefault: false }); }} disabled={checkoutBusy} />}
         <Text style={styles.fieldLabel}>Delivery date (YYYY-MM-DD)</Text><TextInput style={styles.input} placeholder="2026-12-01" value={deliveryDate} onChangeText={value => { setDeliveryDate(value); setOrderPreview(null); }} />
         {!!activeCycleId && <Text style={styles.caption}>Open cycle: {activeCycleId.slice(0, 8)}</Text>}
         <Button title={checkoutBusy ? 'Calculating…' : 'Preview order total'} onPress={previewOrder} disabled={checkoutBusy || !selectedAddressId} />
