@@ -39,7 +39,7 @@ export async function runFarmerListingExpirySweep(pool){
   locked=lock.rows[0]?.locked===true;
   if(!locked)return {expiredListings:0,skipped:true};
   await client.query('BEGIN');transactionOpen=true;
-  const expired=await client.query("UPDATE farmer_listings SET status='EXPIRED' WHERE status='APPROVED' AND expires_on<current_date RETURNING id,tenant_id");
+  const expired=await client.query("WITH due AS (SELECT id FROM farmer_listings WHERE status='APPROVED' AND expires_on<current_date ORDER BY expires_on,id LIMIT 500 FOR UPDATE SKIP LOCKED) UPDATE farmer_listings l SET status='EXPIRED' FROM due WHERE l.id=due.id RETURNING l.id,l.tenant_id");
   await client.query('COMMIT');transactionOpen=false;
   return {expiredListings:expired.rowCount,skipped:false};
  }catch(error){if(transactionOpen)await client.query('ROLLBACK');throw error;}
