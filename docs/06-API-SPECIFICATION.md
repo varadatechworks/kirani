@@ -213,6 +213,7 @@ Public trace endpoint uses opaque token, field allowlist and source-disclosure p
 | POST | /customers/me/loyalty/redemptions | Redeem against eligible order |
 | GET/POST | /admin/loyalty/policies | Read/create policy version |
 | GET | /admin/finance/reconciliation | Payment/COD reconciliation |
+| GET | /admin/procurement/reconciliation | Purchase-order quantities reconciled to farmer payables and settlement states |
 | GET | /admin/finance/payables | Farmer/supplier payable view |
 | POST | /admin/finance/payouts | Record approved payout |
 
