@@ -457,7 +457,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(typeof farmerPaidSettlement.grossMinor,'string');
   assert.equal(typeof farmerPaidSettlement.deductionMinor,'string');
   assert.equal(typeof farmerPaidSettlement.netMinor,'string');
-  assert.equal(typeof farmerPaidSettlement.createdAt,'object');
+  assert.equal(typeof farmerPaidSettlement.createdAt,'string');
   assert.ok(farmerPaidSettlement.paidAt);
   assert.match(farmerPaidSettlement.bankReference,/^UTR-CI-/);
   const farmerCannotReadAdminRegister=await call('farmer','/admin/farmer-settlements');
