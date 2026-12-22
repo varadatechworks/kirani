@@ -31,6 +31,9 @@ export default function App() {
   const [dashboard, setDashboard] = useState(null);
   const [farmerProfile, setFarmerProfile] = useState(null);
   const [farmerOrders, setFarmerOrders] = useState([]);
+  const [farmerRfqs, setFarmerRfqs] = useState([]);
+  const [farmerListings, setFarmerListings] = useState([]);
+  const [farmerQuoteDrafts, setFarmerQuoteDrafts] = useState({});
   const [processingJobs, setProcessingJobs] = useState([]);
   const [activeProcessingJob, setActiveProcessingJob] = useState(null);
   const [processingStages, setProcessingStages] = useState([]);
@@ -81,13 +84,17 @@ export default function App() {
         setProcessingJobs(Array.isArray(jobs) ? jobs : []);
         setFarmerOrders([]); setFarmerProfile(null); setDashboard(null); setOrders([]); setError('');
       } else if (identity.roles?.includes('farmer')) {
-        const [profile, purchaseOrders] = await Promise.all([
+        const [profile, purchaseOrders, rfqs, listings] = await Promise.all([
           apiRequest('/farmers/me/profile', { token: activeToken }),
-          apiRequest('/farmers/me/procurement-orders', { token: activeToken })
+          apiRequest('/farmers/me/procurement-orders', { token: activeToken }),
+          apiRequest('/farmers/me/procurement/rfqs', { token: activeToken }),
+          apiRequest('/farmers/me/listings', { token: activeToken })
         ]);
         setFarmerProfile(profile || null);
         if (profile) setFarmDraft({ farmName: profile.farmName || '', farmType: profile.farmType || 'INDIVIDUAL', village: profile.village || '', taluk: profile.taluk || '', district: profile.district || '', state: profile.state || 'Karnataka', postalCode: profile.postalCode || '', farmArea: profile.farmArea || '', farmAreaUnit: profile.farmAreaUnit || 'ACRE' });
         setFarmerOrders(Array.isArray(purchaseOrders) ? purchaseOrders : []);
+        setFarmerRfqs(Array.isArray(rfqs) ? rfqs : []);
+        setFarmerListings(Array.isArray(listings) ? listings : []);
         setDashboard(null); setOrders([]); setError('');
       } else {
         setDashboard(null); setOrders([]); setFarmerOrders([]);
@@ -320,6 +327,34 @@ export default function App() {
     } catch (e) { setError(e.message); }
     finally { setFarmerBusy(false); }
   };
+  const submitFarmerQuote = async rfq => {
+    const draft = farmerQuoteDrafts[rfq.id] || {};
+    const listing = farmerListings.find(item => item.id === draft.listingId && item.status === 'APPROVED' && item.productId === rfq.productId);
+    const quantity = Number(draft.quantity || rfq.requestedQuantity);
+    const price = Number(draft.unitPrice);
+    if (!listing) { setError('Select an approved listing for ' + rfq.productName + '.'); return; }
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > Number(rfq.requestedQuantity)) { setError('Enter a valid offer quantity within the requested amount.'); return; }
+    if (!Number.isFinite(price) || price < 0 || !Number.isSafeInteger(Math.round(price * 100))) { setError('Enter a valid unit price in rupees.'); return; }
+    const expectedDeliveryDate = draft.expectedDeliveryDate || rfq.expectedDeliveryDate;
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(expectedDeliveryDate) || expectedDeliveryDate > rfq.expectedDeliveryDate) { setError('Choose a delivery date no later than the buyer’s requested date.'); return; }
+    setFarmerBusy(true); setError(''); setNotice('');
+    try {
+      await apiRequest('/farmers/me/procurement/rfqs/' + rfq.id + '/quotes', { token, method: 'POST', body: { listingId: listing.id, offeredQuantity: quantity, unitPriceMinor: Math.round(price * 100), expectedDeliveryDate } });
+      const [rfqs, orders] = await Promise.all([apiRequest('/farmers/me/procurement/rfqs', { token }), apiRequest('/farmers/me/procurement-orders', { token })]);
+      setFarmerRfqs(Array.isArray(rfqs) ? rfqs : []); setFarmerOrders(Array.isArray(orders) ? orders : []);
+      setNotice('Quotation submitted to Kirani procurement.');
+    } catch (e) { setError(e.message); }
+    finally { setFarmerBusy(false); }
+  };
+  const withdrawFarmerQuote = async rfq => {
+    setFarmerBusy(true); setError(''); setNotice('');
+    try {
+      await apiRequest('/farmers/me/procurement/rfqs/' + rfq.id + '/withdraw', { token, method: 'POST', body: {} });
+      const rfqs = await apiRequest('/farmers/me/procurement/rfqs', { token }); setFarmerRfqs(Array.isArray(rfqs) ? rfqs : []);
+      setNotice('Quotation withdrawn successfully.');
+    } catch (e) { setError(e.message); }
+    finally { setFarmerBusy(false); }
+  };
   const respondToPurchaseOrder = async (id, decision) => {
     setFarmerBusy(true); setError(''); setNotice('');
     try {
@@ -341,7 +376,7 @@ export default function App() {
     } finally {
       await SecureStore.deleteItemAsync(TOKEN_KEY);
       setToken(null); setPrincipal(null); setOrders([]); setDashboard(null);
-      setFarmerProfile(null); setFarmerOrders([]); setProcessingJobs([]); setDeliveryAssignments([]);
+      setFarmerProfile(null); setFarmerOrders([]); setFarmerRfqs([]); setFarmerListings([]); setFarmerQuoteDrafts({}); setProcessingJobs([]); setDeliveryAssignments([]);
       setActiveDelivery(null); setActiveProcessingJob(null); setBusy(false);
     }
   };
@@ -428,6 +463,32 @@ export default function App() {
         <Text style={styles.caption}>Profile status: {farmerProfile?.verificationStatus || 'Not submitted'}</Text>
         {!!farmerProfile?.verificationNote && <Message>{farmerProfile.verificationNote}</Message>}
         <Button title={farmerBusy ? 'Saving…' : 'Submit farm profile'} onPress={saveFarmerProfile} disabled={farmerBusy} />
+      </View>}
+      {principal?.roles?.includes('farmer') && <View style={styles.card}>
+        <View style={styles.sectionHead}><Text style={styles.sectionTitle}>Open procurement requests</Text><Button title="Refresh" secondary onPress={() => loadOrders(token)} disabled={refreshing || farmerBusy} /></View>
+        {farmerRfqs.length === 0 ? <Text style={styles.body}>No open quotation requests match your approved listings. An approved farm profile and product listing are required.</Text> : farmerRfqs.map(rfq => {
+          const draft = farmerQuoteDrafts[rfq.id] || {};
+          const listings = farmerListings.filter(item => item.status === 'APPROVED' && item.productId === rfq.productId);
+          return <View key={rfq.id} style={styles.orderCard}>
+            <Text style={styles.orderId}>{rfq.rfqNumber} · {rfq.productName}</Text>
+            <Text style={styles.caption}>Requested: {rfq.requestedQuantity} {rfq.unitCode} · Deliver by: {rfq.expectedDeliveryDate}</Text>
+            <Text style={styles.caption}>Quote deadline: {new Date(rfq.quoteDeadline).toLocaleString()}</Text>
+            {!!rfq.myQuote && <Text style={styles.caption}>Your offer: {rfq.myQuote.status} · {money(rfq.myQuote.unitPriceMinor,'INR')} per unit</Text>}
+            {rfq.myQuote?.status === 'SUBMITTED' ? <Button title="Withdraw quotation" secondary onPress={() => withdrawFarmerQuote(rfq)} disabled={farmerBusy} /> : listings.length === 0 ? <Text style={styles.caption}>No approved listing for this product is available.</Text> : <>
+              <Text style={styles.fieldLabel}>Select your approved listing</Text>
+              {listings.map(listing => <Pressable key={listing.id} accessibilityRole="radio" accessibilityState={{ checked: (draft.listingId || listings[0].id) === listing.id }} onPress={() => setFarmerQuoteDrafts(current => ({ ...current, [rfq.id]: { ...current[rfq.id], listingId: listing.id } }))} style={[styles.orderCard, { borderColor: (draft.listingId || listings[0].id) === listing.id ? colors.forest : colors.line, borderWidth: 1 }]}>
+                <Text style={styles.body}>{listing.productName} · Available {listing.availableQuantity} {listing.unitCode}</Text>
+              </Pressable>)}
+              <Text style={styles.fieldLabel}>Offer quantity ({rfq.unitCode})</Text>
+              <TextInput style={styles.input} keyboardType="decimal-pad" value={draft.quantity ?? rfq.requestedQuantity} onChangeText={value => setFarmerQuoteDrafts(current => ({ ...current, [rfq.id]: { ...current[rfq.id], quantity: value } }))} />
+              <Text style={styles.fieldLabel}>Unit price (₹)</Text>
+              <TextInput style={styles.input} keyboardType="decimal-pad" value={draft.unitPrice || ''} placeholder="Enter your unit price" onChangeText={value => setFarmerQuoteDrafts(current => ({ ...current, [rfq.id]: { ...current[rfq.id], unitPrice: value } }))} />
+              <Text style={styles.fieldLabel}>Expected delivery date (YYYY-MM-DD)</Text>
+              <TextInput style={styles.input} value={draft.expectedDeliveryDate || rfq.expectedDeliveryDate} onChangeText={value => setFarmerQuoteDrafts(current => ({ ...current, [rfq.id]: { ...current[rfq.id], expectedDeliveryDate: value } }))} placeholder="YYYY-MM-DD" />
+              <Button title={farmerBusy ? 'Submitting…' : rfq.myQuote ? 'Revise quotation' : 'Submit quotation'} onPress={() => submitFarmerQuote(rfq)} disabled={farmerBusy} />
+            </>}
+          </View>;
+        })}
       </View>}
       {principal?.roles?.includes('farmer') && <View style={styles.card}>
         <View style={styles.sectionHead}><Text style={styles.sectionTitle}>Purchase orders</Text><Button title="Refresh" secondary onPress={() => loadOrders(token)} disabled={refreshing || farmerBusy} /></View>
