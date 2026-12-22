@@ -617,7 +617,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(afterConcurrentArchive.data.length,1);
   assert.equal(afterConcurrentArchive.data[0].id,address.data.id);
   assert.equal(afterConcurrentArchive.data[0].isDefault,true);
-  const cannotUnsetOnlyDefault=await call('customer','/customers/me/addresses/'+address.data.id,{method:'PUT',body:JSON.stringify({label:'Home',recipientName:'CI Customer',phone:'+919876543210',line1:'1 Test Road',locality:'Test Layout',city:'Bengaluru',state:'Karnataka',postalCode:'560001',isDefault:false})});
+  const cannotUnsetOnlyDefaultAfterConcurrent=await call('customer','/customers/me/addresses/'+address.data.id,{method:'PUT',body:JSON.stringify({label:'Home',recipientName:'CI Customer',phone:'+919876543210',line1:'1 Test Road',locality:'Test Layout',city:'Bengaluru',state:'Karnataka',postalCode:'560001',isDefault:false})});
   assert.equal(cannotUnsetOnlyDefault.status,200);assert.equal(cannotUnsetOnlyDefault.data.isDefault,true);
   const deliveryDate=(await pool.query('SELECT (current_date+1)::text AS d')).rows[0].d;
   const preview=await call('customer','/customers/me/orders/preview',{method:'POST',body:JSON.stringify({cycleId:cycle,addressId:address.data.id,deliveryDate})});
