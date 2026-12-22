@@ -231,9 +231,15 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const farmerApproval=await call('admin','/admin/farmer-profiles/'+userIds.farmer+'/decision',{method:'POST',body:JSON.stringify({decision:'approve',reason:'CI identity and farm verification'})});
   assert.equal(farmerApproval.status,200);assert.equal(farmerApproval.data.verificationStatus,'APPROVED');
 
-  const farmerDocuments=await call('farmer','/farmers/me/compliance-documents',{method:'POST',body:JSON.stringify({documentType:'LAND_RECORD',storageObjectId:randomUUID(),fileName:'land-record.pdf',contentType:'application/pdf',sizeBytes:2048,expiresOn:'2099-12-31',notes:'CI test submission'})});
+  const uploadedStorageObjectId=randomUUID();
+  await pool.query("INSERT INTO private_storage_objects(id,tenant_id,owner_id,storage_provider,object_key,file_name,content_type,size_bytes,sha256,scan_status,scanned_at) VALUES($1,$2,$3,'test','tenant-private/'||$1,'land-record.pdf','application/pdf',2048,$4,'CLEAN',now())",[uploadedStorageObjectId,tenant,userIds.farmer,'a'.repeat(64)]);
+  const farmerDocuments=await call('farmer','/farmers/me/compliance-documents',{method:'POST',body:JSON.stringify({documentType:'LAND_RECORD',storageObjectId:uploadedStorageObjectId,fileName:'land-record.pdf',contentType:'application/pdf',sizeBytes:2048,expiresOn:'2099-12-31',notes:'CI test submission'})});
   assert.equal(farmerDocuments.status,200);assert.equal(farmerDocuments.data.status,'PENDING');
   const farmerDocumentList=await call('farmer','/farmers/me/compliance-documents');assert.equal(farmerDocumentList.status,200);assert.ok(farmerDocumentList.data.some(x=>x.id===farmerDocuments.data.id));
+  const reusedUpload=await call('farmer','/farmers/me/compliance-documents',{method:'POST',body:JSON.stringify({documentType:'LAND_RECORD',storageObjectId:uploadedStorageObjectId,fileName:'land-record.pdf',contentType:'application/pdf',sizeBytes:2048,expiresOn:'2099-12-31'})});
+  assert.equal(reusedUpload.status,409);assert.equal(reusedUpload.error.code,'FARMER_DOCUMENT_UPLOAD_NOT_VERIFIED');
+  const unregisteredUpload=await call('farmer','/farmers/me/compliance-documents',{method:'POST',body:JSON.stringify({documentType:'LAND_RECORD',storageObjectId:randomUUID(),fileName:'unverified.pdf',contentType:'application/pdf',sizeBytes:2048})});
+  assert.equal(unregisteredUpload.status,409);assert.equal(unregisteredUpload.error.code,'FARMER_DOCUMENT_UPLOAD_NOT_VERIFIED');
   const invalidFarmerDocument=await call('farmer','/farmers/me/compliance-documents',{method:'POST',body:JSON.stringify({documentType:'LAND_RECORD',storageObjectId:'not-a-uuid',fileName:'bad.exe',contentType:'application/x-msdownload',sizeBytes:99999999})});
   assert.equal(invalidFarmerDocument.status,422);assert.equal(invalidFarmerDocument.error.code,'FARMER_DOCUMENT_VALIDATION');
   const adminDocuments=await call('admin','/admin/farmer-compliance-documents');assert.equal(adminDocuments.status,200);assert.ok(adminDocuments.data.some(x=>x.id===farmerDocuments.data.id));
