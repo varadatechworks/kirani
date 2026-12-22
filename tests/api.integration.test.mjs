@@ -318,6 +318,12 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(awardedQuotePo.status,200);assert.equal(awardedQuotePo.data.status,'ISSUED');assert.equal(awardedQuotePo.data.items[0].quantityOrdered,'3.000');
   const awardedRfq=(await call('admin','/admin/procurement/rfqs')).data.find(x=>x.id===rfq.data.id);
   assert.equal(awardedRfq.status,'AWARDED');assert.equal(awardedRfq.quotes[0].status,'AWARDED');
+  const farmerQuoteHistory=await call('farmer','/farmers/me/procurement/quotes');
+  assert.equal(farmerQuoteHistory.status,200);
+  const awardedHistoryEntry=farmerQuoteHistory.data.find(x=>x.id===revisedQuote.data.id);
+  assert.ok(awardedHistoryEntry);assert.equal(awardedHistoryEntry.rfqNumber,rfq.data.rfqNumber);assert.equal(awardedHistoryEntry.rfqStatus,'AWARDED');assert.equal(awardedHistoryEntry.status,'AWARDED');assert.equal(awardedHistoryEntry.unitPriceMinor,'6800');
+  const customerQuoteHistory=await call('customer','/farmers/me/procurement/quotes');
+  assert.equal(customerQuoteHistory.status,403);
   const duplicateRfqAward=await call('admin','/admin/procurement/rfqs/'+rfq.data.id+'/award',{method:'POST',body:JSON.stringify({quoteId:revisedQuote.data.id,poNumber:'PO-RFQ-DUP-'+randomUUID()})});
   assert.equal(duplicateRfqAward.status,409);assert.equal(duplicateRfqAward.error.code,'PROCUREMENT_RFQ_CLOSED');
   const missingRfqQuoteAward=await call('admin','/admin/procurement/rfqs/'+rfq.data.id+'/award',{method:'POST',body:JSON.stringify({quoteId:randomUUID(),poNumber:'PO-RFQ-MISSING-'+randomUUID()})});
