@@ -216,6 +216,20 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(farmerProfiles.status,200);assert.equal(farmerProfiles.data.length,1);
   const farmerApproval=await call('admin','/admin/farmer-profiles/'+userIds.farmer+'/decision',{method:'POST',body:JSON.stringify({decision:'approve',reason:'CI identity and farm verification'})});
   assert.equal(farmerApproval.status,200);assert.equal(farmerApproval.data.verificationStatus,'APPROVED');
+
+  const farmerDocuments=await call('farmer','/farmers/me/compliance-documents',{method:'POST',body:JSON.stringify({documentType:'LAND_RECORD',storageObjectId:randomUUID(),fileName:'land-record.pdf',contentType:'application/pdf',sizeBytes:2048,expiresOn:'2099-12-31',notes:'CI test submission'})});
+  assert.equal(farmerDocuments.status,200);assert.equal(farmerDocuments.data.status,'PENDING');
+  const farmerDocumentList=await call('farmer','/farmers/me/compliance-documents');assert.equal(farmerDocumentList.status,200);assert.ok(farmerDocumentList.data.some(x=>x.id===farmerDocuments.data.id));
+  const invalidFarmerDocument=await call('farmer','/farmers/me/compliance-documents',{method:'POST',body:JSON.stringify({documentType:'LAND_RECORD',storageObjectId:'not-a-uuid',fileName:'bad.exe',contentType:'application/x-msdownload',sizeBytes:99999999})});
+  assert.equal(invalidFarmerDocument.status,422);assert.equal(invalidFarmerDocument.error.code,'FARMER_DOCUMENT_VALIDATION');
+  const adminDocuments=await call('admin','/admin/farmer-compliance-documents');assert.equal(adminDocuments.status,200);assert.ok(adminDocuments.data.some(x=>x.id===farmerDocuments.data.id));
+  const documentApproval=await call('admin','/admin/farmer-compliance-documents/'+farmerDocuments.data.id+'/decision',{method:'POST',body:JSON.stringify({decision:'approve',reason:'CI document verification passed'})});
+  assert.equal(documentApproval.status,200);assert.equal(documentApproval.data.status,'APPROVED');
+  const duplicateDocumentDecision=await call('admin2','/admin/farmer-compliance-documents/'+farmerDocuments.data.id+'/decision',{method:'POST',body:JSON.stringify({decision:'reject',reason:'Duplicate review must be blocked'})});
+  assert.equal(duplicateDocumentDecision.status,409);assert.equal(duplicateDocumentDecision.error.code,'FARMER_DOCUMENT_STATE_CONFLICT');
+  const documentEvents=await pool.query('SELECT event_type FROM farmer_compliance_document_events WHERE document_id=$1 ORDER BY created_at',[farmerDocuments.data.id]);
+  assert.deepEqual(documentEvents.rows.map(x=>x.event_type),['SUBMITTED','APPROVED']);
+
   const expectedDeliveryDate=(await pool.query('SELECT (current_date+2)::text AS d')).rows[0].d;
   const invalidPoDate=await call('admin','/admin/procurement/orders',{method:'POST',body:JSON.stringify({poNumber:'PO-DATE-'+randomUUID(),farmerId:userIds.farmer,listingId:listing.data.id,quantity:1,unitPriceMinor:7000,expectedDeliveryDate:'2099-02-30'})});
   assert.equal(invalidPoDate.status,422);assert.equal(invalidPoDate.error.code,'PROCUREMENT_ORDER_VALIDATION');
