@@ -336,7 +336,8 @@ export default function App() {
     const quantity = Number(draft.quantity || rfq.requestedQuantity);
     const price = Number(draft.unitPrice);
     if (!listing) { setError('Select an approved listing for ' + rfq.productName + '.'); return; }
-    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > Number(rfq.requestedQuantity)) { setError('Enter a valid offer quantity within the requested amount.'); return; }
+    const unallocatedListingQuantity = Number(listing?.availableQuantity) - Number(listing?.allocatedQuantity || 0);
+    if (!Number.isFinite(quantity) || quantity <= 0 || quantity > Number(rfq.requestedQuantity) || quantity > unallocatedListingQuantity) { setError('Enter an offer quantity within both the RFQ requirement and your unallocated listing quantity.'); return; }
     if (!Number.isFinite(price) || price < 0 || !Number.isSafeInteger(Math.round(price * 100))) { setError('Enter a valid unit price in rupees.'); return; }
     const expectedDeliveryDate = draft.expectedDeliveryDate || rfq.expectedDeliveryDate;
     const parsedDeliveryDate = /^\d{4}-\d{2}-\d{2}$/.test(expectedDeliveryDate) ? new Date(expectedDeliveryDate + 'T00:00:00Z') : null;
