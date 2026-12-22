@@ -38,6 +38,7 @@ export default function App() {
   const [farmerRfqs, setFarmerRfqs] = useState([]);
   const [farmerQuoteHistory, setFarmerQuoteHistory] = useState([]);
   const [farmerComplianceDocs, setFarmerComplianceDocs] = useState([]);
+  const [farmerSettlementHistory, setFarmerSettlementHistory] = useState([]);
   const [farmerListings, setFarmerListings] = useState([]);
   const [farmerListingDrafts, setFarmerListingDrafts] = useState({});
   const [farmerQuoteDrafts, setFarmerQuoteDrafts] = useState({});
@@ -101,13 +102,14 @@ export default function App() {
         setProcurementReconciliation([]);
         setFarmerOrders([]); setFarmerProfile(null); setDashboard(null); setOrders([]); setError('');
       } else if (identity.roles?.includes('farmer')) {
-        const [profile, purchaseOrders, rfqs, listings, quoteHistory, complianceDocs] = await Promise.all([
+        const [profile, purchaseOrders, rfqs, listings, quoteHistory, complianceDocs, settlementHistory] = await Promise.all([
           apiRequest('/farmers/me/profile', { token: activeToken }),
           apiRequest('/farmers/me/procurement-orders', { token: activeToken }),
           apiRequest('/farmers/me/procurement/rfqs', { token: activeToken }),
           apiRequest('/farmers/me/listings', { token: activeToken }),
           apiRequest('/farmers/me/procurement/quotes', { token: activeToken }),
-          apiRequest('/farmers/me/compliance-documents', { token: activeToken })
+          apiRequest('/farmers/me/compliance-documents', { token: activeToken }),
+          apiRequest('/farmers/me/settlements', { token: activeToken })
         ]);
         setProcurementReconciliation([]);
         setFarmerProfile(profile || null);
@@ -117,6 +119,7 @@ export default function App() {
         setFarmerListings(Array.isArray(listings) ? listings : []);
         setFarmerQuoteHistory(Array.isArray(quoteHistory) ? quoteHistory : []);
         setFarmerComplianceDocs(Array.isArray(complianceDocs) ? complianceDocs : []);
+         setFarmerSettlementHistory(Array.isArray(settlementHistory) ? settlementHistory : []);
         setDashboard(null); setOrders([]); setError('');
       } else {
         setDashboard(null); setOrders([]); setFarmerOrders([]);
@@ -594,6 +597,17 @@ export default function App() {
           <Text style={styles.orderId}>{po.poNumber}</Text><Text style={styles.body}>Status: {po.status} · Expected: {po.expectedDeliveryDate}</Text>
           {(po.items || []).map(item => <Text key={item.id} style={styles.caption}>{item.quantityOrdered} {item.unitCode} · {money(item.lineTotalMinor, 'INR')}</Text>)}
           {po.status === 'ISSUED' && <View style={styles.orderTop}><View style={{ flex: 1 }}><Button title="Accept" onPress={() => respondToPurchaseOrder(po.id, 'accept')} disabled={farmerBusy} /></View><View style={{ flex: 1 }}><Button title="Decline" secondary onPress={() => respondToPurchaseOrder(po.id, 'reject')} disabled={farmerBusy} /></View></View>}
+        </View>)}
+      </View>}
+      {principal?.roles?.includes('farmer') && <View style={styles.card}>
+        <View style={styles.sectionHead}><Text style={styles.sectionTitle}>My settlements & payments</Text><Text style={styles.caption}>{farmerSettlementHistory.length} records</Text></View>
+        <Text style={styles.body}>Track settlement progress and the recorded bank reference for completed farmer payments. Amounts are shown in INR.</Text>
+        {farmerSettlementHistory.length === 0 ? <Text style={styles.body}>No settlements have been recorded for your farm yet.</Text> : farmerSettlementHistory.map(item => <View key={item.settlementNumber} style={styles.orderCard}>
+          <View style={styles.orderTop}><Text style={styles.orderId}>{item.settlementNumber}</Text><Text style={styles.amount}>{item.status}</Text></View>
+          <Text style={styles.body}>Net payable {money(item.netMinor, 'INR')}</Text>
+          <Text style={styles.caption}>Gross {money(item.grossMinor, 'INR')} · Deductions {money(item.deductionMinor, 'INR')}</Text>
+          <Text style={styles.caption}>Created {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : '—'}{item.paidAt ? ' · Paid '+new Date(item.paidAt).toLocaleDateString('en-IN') : ''}</Text>
+          {!!item.bankReference && <Text style={styles.caption}>Bank / UTR reference: {item.bankReference}</Text>}
         </View>)}
       </View>}
       {principal?.roles?.includes('customer') && <View style={styles.card}>
