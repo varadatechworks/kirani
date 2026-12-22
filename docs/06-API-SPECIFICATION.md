@@ -260,3 +260,9 @@ Webhook endpoint must verify provider signature against raw request body, enforc
 - The farmer mobile workspace consumes `GET /farmers/me/settlements`, which is scoped by the authenticated farmer and tenant.
 - It displays each settlement number, status, gross amount, deductions, net payable, creation/payment dates and the bank/UTR reference when recorded.
 - This is a read-only view. Farmers cannot approve settlements, alter payable amounts or mark a payment as received from this screen.
+
+## Farmer mobile payable register
+
+- The farmer mobile workspace consumes `GET /farmers/me/payables`, scoped to the authenticated farmer and tenant.
+- It displays accepted quantity, procurement reference, gross amount, deductions, net payable and payable status.
+- The register is read-only; farmers cannot adjust deductions, allocate payables to settlements or record payments from this screen.
