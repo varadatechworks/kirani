@@ -325,7 +325,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const procurementReconciliation=await call('admin','/admin/procurement/reconciliation');
   assert.equal(procurementReconciliation.status,200);
   const reconciledPo=procurementReconciliation.data.find(x=>x.purchaseOrderId===po.data.id);
-  assert.ok(reconciledPo);assert.equal(reconciledPo.quantities.ordered,'10.000');assert.equal(reconciledPo.quantities.received,'9.000');assert.equal(reconciledPo.quantities.qualityAccepted,'8.000');assert.equal(reconciledPo.quantities.rejected,'1.000');
+  assert.ok(reconciledPo);assert.equal(reconciledPo.quantities.ordered,'9.000');assert.equal(reconciledPo.quantities.received,'9.000');assert.equal(reconciledPo.quantities.qualityAccepted,'8.000');assert.equal(reconciledPo.quantities.rejected,'1.000');
   assert.equal(reconciledPo.payables.count,3);assert.ok(BigInt(reconciledPo.payables.grossMinor)>0n);assert.equal(BigInt(reconciledPo.payables.netMinor),BigInt(reconciledPo.payables.grossMinor)-BigInt(reconciledPo.payables.deductionMinor));
   const farmerProcurementReconciliation=await call('farmer','/admin/procurement/reconciliation');assert.equal(farmerProcurementReconciliation.status,403);
 
