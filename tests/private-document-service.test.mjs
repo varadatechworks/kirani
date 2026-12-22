@@ -17,7 +17,7 @@ function fixture({ scanStatus = 'CLEAN', failInsert = false, configured = true }
     async promotePrivate(input) { state.calls.push('promote'); state.promoted = input; return { key: input.destinationKey }; },
     async deleteObject(input) { state.calls.push('delete'); state.deleted = input.key; }
   } : null;
-  const scanner = configured ? { async scanPrivateObject(input) { state.calls.push('scan'); state.scanInput = input; return { status: scanStatus }; } } : null;
+  const scanner = configured ? { async scanPrivateObject(input) { state.calls.push('scan'); state.scanInput = input; return { status: scanStatus, key: input.key, sha256: input.sha256 }; } } : null;
   return { state, service: createPrivateDocumentUploadService({ pool, storage, scanner, provider: configured ? 'test-private' : '' }) };
 }
 
@@ -27,8 +27,9 @@ test('private document upload scans, promotes and registers only a clean file', 
   const f = fixture();
   const result = await f.service.upload(input);
   assert.equal(result.scanStatus, 'CLEAN');
-  assert.deepEqual(f.state.calls, ['quarantine', 'scan', 'promote', 'register']);
+  assert.deepEqual(f.state.calls, ['quarantine', 'scan', 'promote', 'delete', 'register']);
   assert.equal(f.state.rows.length, 1);
+  assert.equal(f.state.deleted.startsWith('quarantine/'), true);
   assert.equal(f.state.rows[0].params[8], createHash('sha256').update(pdf).digest('hex'));
   assert.equal(f.state.rows[0].params[4], f.state.promoted.destinationKey);
 });
@@ -80,7 +81,7 @@ test('invalid file names, mismatched signatures and oversized documents are reje
 test('database registration failure deletes the promoted private object', async () => {
   const f = fixture({ failInsert: true });
   await assert.rejects(() => f.service.upload(input), /database unavailable/);
-  assert.deepEqual(f.state.calls, ['quarantine', 'scan', 'promote', 'register', 'delete']);
+  assert.deepEqual(f.state.calls, ['quarantine', 'scan', 'promote', 'delete', 'register', 'delete']);
   assert.equal(f.state.deleted.startsWith('private/'), true);
 });
 
@@ -88,4 +89,22 @@ test('document owner context is mandatory', async () => {
   const f = fixture();
   await assert.rejects(() => f.service.upload({ ...input, ownerId: '' }), error => error.code === 'DOCUMENT_OWNER_REQUIRED');
   assert.deepEqual(f.state.calls, []);
+});
+
+
+test('scanner attestation must bind CLEAN verdict to the exact quarantined object and digest', async () => {
+  const f = fixture();
+  f.service = createPrivateDocumentUploadService({
+    pool: { query: async () => { f.state.rows.push('registered'); } },
+    storage: {
+      uploadQuarantine: async ({ key }) => ({ key }),
+      promotePrivate: async ({ destinationKey }) => ({ key: destinationKey }),
+      deleteObject: async ({ key }) => { f.state.deleted = key; }
+    },
+    scanner: { scanPrivateObject: async () => ({ status: 'CLEAN', key: 'quarantine/other-object', sha256: '0'.repeat(64) }) },
+    provider: 'test-private'
+  });
+  await assert.rejects(() => f.service.upload(input), error => error.code === 'DOCUMENT_SCAN_UNVERIFIED');
+  assert.equal(f.state.deleted.startsWith('quarantine/'), true);
+  assert.deepEqual(f.state.rows, []);
 });
