@@ -597,8 +597,11 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(missingAddressDelete.status,404);assert.equal(missingAddressDelete.error.code,'ADDRESS_NOT_FOUND');
   const crossTenantAddressDelete=await call('otherCustomer','/customers/me/addresses/'+disposableAddress.data.id,{method:'DELETE'});
   assert.equal(crossTenantAddressDelete.status,404);assert.equal(crossTenantAddressDelete.error.code,'ADDRESS_NOT_FOUND');
+  const makeDisposableDefault=await call('customer','/customers/me/addresses/'+disposableAddress.data.id,{method:'PUT',body:JSON.stringify({label:'Work',recipientName:'CI Customer',phone:'+919876543210',line1:'99 Office Road',line2:'Floor 3',landmark:'Near Metro',locality:'Tech Park',city:'Bengaluru',state:'Karnataka',postalCode:'560103',isDefault:true})});
+  assert.equal(makeDisposableDefault.status,200);assert.equal(makeDisposableDefault.data.isDefault,true);
   const archivedAddress=await call('customer','/customers/me/addresses/'+disposableAddress.data.id,{method:'DELETE'});
   assert.equal(archivedAddress.status,200);assert.equal(archivedAddress.data.archived,true);
+  const defaultAfterArchive=await call('customer','/customers/me/addresses');assert.equal(defaultAfterArchive.data.find(x=>x.id===address.data.id).isDefault,true);
   const repeatedAddressDelete=await call('customer','/customers/me/addresses/'+disposableAddress.data.id,{method:'DELETE'});
   assert.equal(repeatedAddressDelete.status,404);
   const afterAddressArchive=await call('customer','/customers/me/addresses');
