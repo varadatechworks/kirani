@@ -37,7 +37,10 @@ export async function handleFarmerProcurementRoutes(ctx){
    const profile=await c.query('SELECT id,verification_status FROM farmer_profiles WHERE tenant_id=$1 AND farmer_id=$2 FOR UPDATE',[auth.tenantId,auth.userId]);
    if(!profile.rowCount)fail(409,'FARMER_PROFILE_REQUIRED','Submit your farm profile before adding compliance documents.');
    if(profile.rows[0].verification_status==='SUSPENDED')fail(409,'FARMER_PROFILE_SUSPENDED','A suspended farmer profile cannot submit compliance documents.');
+   const stored=await c.query("SELECT id,file_name,content_type,size_bytes,scan_status,consumed_at FROM private_storage_objects WHERE tenant_id=$1 AND owner_id=$2 AND id=$3 FOR UPDATE",[auth.tenantId,auth.userId,b.storageObjectId]);
+   if(!stored.rowCount||stored.rows[0].scan_status!=='CLEAN'||stored.rows[0].consumed_at!==null||stored.rows[0].file_name!==b.fileName.trim()||stored.rows[0].content_type!==b.contentType||Number(stored.rows[0].size_bytes)!==b.sizeBytes)fail(409,'FARMER_DOCUMENT_UPLOAD_NOT_VERIFIED','The private upload must exist, match the submitted file metadata and pass malware scanning before submission.');
    const q=await c.query("INSERT INTO farmer_compliance_documents(tenant_id,farmer_id,farmer_profile_id,document_type,storage_object_id,file_name,content_type,size_bytes,expires_on,notes,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'PENDING') RETURNING *",[auth.tenantId,auth.userId,profile.rows[0].id,b.documentType,b.storageObjectId,b.fileName.trim(),b.contentType,b.sizeBytes,b.expiresOn??null,b.notes?.trim()||null]);
+   await c.query('UPDATE private_storage_objects SET consumed_at=now() WHERE tenant_id=$1 AND owner_id=$2 AND id=$3 AND consumed_at IS NULL',[auth.tenantId,auth.userId,b.storageObjectId]);
    await c.query("INSERT INTO farmer_compliance_document_events(tenant_id,document_id,actor_id,event_type,reason) VALUES($1,$2,$3,'SUBMITTED',$4)",[auth.tenantId,q.rows[0].id,auth.userId,b.notes?.trim()||'Document submitted for verification']);
    await audit(c,auth,cid,'farmer_compliance_document.submitted','farmer_compliance_document',q.rows[0].id,{documentType:b.documentType});
    return q.rows[0];
