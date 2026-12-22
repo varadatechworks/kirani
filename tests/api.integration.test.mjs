@@ -419,6 +419,10 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(farmerPayables.status,200);assert.equal(farmerPayables.data.length,3);
   const adjustment=await call('admin','/admin/farmer-payables/'+payables.data[0].id+'/adjustments',{method:'POST',body:JSON.stringify({amountMinor:500,reason:'Documented quality handling deduction'})});
   assert.equal(adjustment.status,200);assert.equal(adjustment.data.deductionMinor,'500');
+  const cancelledDraft=await call('admin','/admin/farmer-settlements',{method:'POST',body:JSON.stringify({farmerId:userIds.farmer,settlementNumber:'SET-CANCEL-'+randomUUID()})});assert.equal(cancelledDraft.status,200);assert.equal(cancelledDraft.data.status,'DRAFT');
+  const cancelWithoutReason=await call('admin','/admin/farmer-settlements/'+cancelledDraft.data.id+'/cancel',{method:'POST',body:JSON.stringify({reason:'no'})});assert.equal(cancelWithoutReason.status,422);assert.equal(cancelWithoutReason.error.code,'SETTLEMENT_CANCELLATION_REASON_REQUIRED');
+  const cancelledSettlement=await call('admin','/admin/farmer-settlements/'+cancelledDraft.data.id+'/cancel',{method:'POST',body:JSON.stringify({reason:'Incorrect payable selection; recreate batch'})});assert.equal(cancelledSettlement.status,200);assert.equal(cancelledSettlement.data.status,'CANCELLED');assert.equal(cancelledSettlement.data.reopenedPayableCount,3);
+  const reopenedPayables=await call('admin','/admin/farmer-payables');assert.equal(reopenedPayables.status,200);assert.equal(reopenedPayables.data.filter(x=>x.status==='OPEN').length,3);
   const settlement=await call('admin','/admin/farmer-settlements',{method:'POST',body:JSON.stringify({farmerId:userIds.farmer,settlementNumber:'SET-CI-'+randomUUID()})});
   assert.equal(settlement.status,200);assert.equal(settlement.data.status,'DRAFT');
   const sameMaker=await call('admin','/admin/farmer-settlements/'+settlement.data.id+'/approve',{method:'POST',body:JSON.stringify({})});
