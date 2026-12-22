@@ -429,7 +429,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
     assert.equal(typeof payable.quantityAccepted,'string');assert.equal(typeof payable.grossMinor,'string');
     assert.equal(typeof payable.deductionMinor,'string');assert.equal(typeof payable.netMinor,'string');
     assert.ok(['OPEN','IN_SETTLEMENT','SETTLED','ON_HOLD'].includes(payable.status));
-    assert.ok(payable.netMinor==='0'||/^\\d+$/.test(payable.netMinor));
+    assert.ok(/^\d+$/.test(payable.netMinor));
   }
   const adjustment=await call('admin','/admin/farmer-payables/'+payables.data[0].id+'/adjustments',{method:'POST',body:JSON.stringify({amountMinor:500,reason:'Documented quality handling deduction'})});
   assert.equal(adjustment.status,200);assert.equal(adjustment.data.deductionMinor,'500');
