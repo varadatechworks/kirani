@@ -591,12 +591,12 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(addresses.status,200);assert.equal(addresses.data.length,1);
   const disposableAddress=await call('customer','/customers/me/addresses',{method:'POST',body:JSON.stringify({label:'Work',recipientName:'CI Customer',phone:'+919876543210',line1:'99 Office Road',line2:'Floor 3',landmark:'Near Metro',locality:'Tech Park',city:'Bengaluru',state:'Karnataka',postalCode:'560103',isDefault:false})});
   assert.equal(disposableAddress.status,200);assert.equal(disposableAddress.data.line2,'Floor 3');assert.equal(disposableAddress.data.landmark,'Near Metro');
-  const malformedAddressDelete=await call('customer','/customers/me/addresses/not-a-uuid',{method:'DELETE'});
-  assert.equal(malformedAddressDelete.status,404);assert.equal(malformedAddressDelete.error.code,'ADDRESS_NOT_FOUND');
+  const invalidAddressArchivePath=await call('customer','/customers/me/addresses/not-a-uuid',{method:'DELETE'});
+  assert.equal(invalidAddressArchivePath.status,404);assert.equal(invalidAddressArchivePath.error.code,'ADDRESS_NOT_FOUND');
   const missingAddressDelete=await call('customer','/customers/me/addresses/'+randomUUID(),{method:'DELETE'});
   assert.equal(missingAddressDelete.status,404);assert.equal(missingAddressDelete.error.code,'ADDRESS_NOT_FOUND');
-  const crossTenantAddressDelete=await call('otherCustomer','/customers/me/addresses/'+disposableAddress.data.id,{method:'DELETE'});
-  assert.equal(crossTenantAddressDelete.status,404);assert.equal(crossTenantAddressDelete.error.code,'ADDRESS_NOT_FOUND');
+  const foreignAddressArchive=await call('otherCustomer','/customers/me/addresses/'+disposableAddress.data.id,{method:'DELETE'});
+  assert.equal(foreignAddressArchive.status,404);assert.equal(foreignAddressArchive.error.code,'ADDRESS_NOT_FOUND');
   const makeDisposableDefault=await call('customer','/customers/me/addresses/'+disposableAddress.data.id,{method:'PUT',body:JSON.stringify({label:'Work',recipientName:'CI Customer',phone:'+919876543210',line1:'99 Office Road',line2:'Floor 3',landmark:'Near Metro',locality:'Tech Park',city:'Bengaluru',state:'Karnataka',postalCode:'560103',isDefault:true})});
   assert.equal(makeDisposableDefault.status,200);assert.equal(makeDisposableDefault.data.isDefault,true);
   const archivedAddress=await call('customer','/customers/me/addresses/'+disposableAddress.data.id,{method:'DELETE'});
