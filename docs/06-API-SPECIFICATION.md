@@ -45,7 +45,7 @@
 - \`GET /admin/farmer-compliance-documents\` — tenant-scoped review queue and document status.
 - \`POST /admin/farmer-compliance-documents/:id/decision\` — approve or reject a pending document with a mandatory reason. The submitter cannot review their own document; repeated decisions conflict.
 - Document events record submission and every review decision. Approved documents past \`expiresOn\` are returned as \`EXPIRED\` and cannot be newly approved.
-- \`storageObjectId\` is an opaque UUID for a private object created by the trusted upload service. This API deliberately does not expose public URLs or accept file bytes. The private upload service and malware/content scanning must be integrated before production document uploads are enabled; metadata submission alone is not proof that a file was uploaded or scanned.
+- `storageObjectId` must identify a tenant- and farmer-owned row in `private_storage_objects` with `scan_status='CLEAN'`, an unused object, and exact filename/content-type/size metadata match. The object is consumed atomically with document submission; unknown, unscanned, mismatched or reused objects are rejected. This registry must only be populated by a trusted private upload/scanning service. This API deliberately does not expose public URLs or accept file bytes. The actual private storage provider and malware scanner still need integration before production uploads are enabled.
 
 ## 2. Standard response envelopes
 
