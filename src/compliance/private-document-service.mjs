@@ -30,10 +30,11 @@ function validateUpload({ fileName, contentType, bytes }) {
   return { fileName: fileName.trim(), contentType, sizeBytes: bytes.length };
 }
 
-async function cleanup(storage, key) {
-  if (!key) return;
-  try { await storage.deleteObject({ key }); }
-  catch { /* Leave the object private; provider lifecycle policy must purge abandoned quarantine objects. */ }
+async function cleanup(storage, ...keys) {
+  for (const key of new Set(keys.filter(Boolean))) {
+    try { await storage.deleteObject({ key }); }
+    catch { /* Keep objects private; provider lifecycle policy must purge abandoned objects. */ }
+  }
 }
 
 export function createPrivateDocumentUploadService({ pool, storage, scanner, provider }) {
@@ -59,7 +60,7 @@ export function createPrivateDocumentUploadService({ pool, storage, scanner, pro
         const stored = await storage.uploadQuarantine({ key: quarantineKey, body: bytes, contentType, metadata: { tenantId, ownerId, sha256 } });
         if (!stored || stored.key !== quarantineKey) throw new PrivateDocumentError(502, 'DOCUMENT_STORAGE_FAILED', 'Private quarantine storage did not confirm the expected object key.');
         const scan = await scanner.scanPrivateObject({ key: quarantineKey, sha256, sizeBytes: metadata.sizeBytes, contentType });
-        if (!scan || !['CLEAN', 'INFECTED', 'FAILED'].includes(scan.status)) {
+        if (!scan || !['CLEAN', 'INFECTED', 'FAILED'].includes(scan.status) || scan.key !== quarantineKey || scan.sha256 !== sha256) {
           throw new PrivateDocumentError(502, 'DOCUMENT_SCAN_UNVERIFIED', 'The malware scanner returned an unverified result.');
         }
         if (scan.status !== 'CLEAN') {
@@ -69,13 +70,14 @@ export function createPrivateDocumentUploadService({ pool, storage, scanner, pro
         const promoted = await storage.promotePrivate({ sourceKey: quarantineKey, destinationKey: privateKey, contentType });
         if (!promoted || promoted.key !== privateKey) throw new PrivateDocumentError(502, 'DOCUMENT_STORAGE_PROMOTION_FAILED', 'The scanned document could not be moved into private storage.');
         finalKey = privateKey;
+        await cleanup(storage, quarantineKey);
         await pool.query(`INSERT INTO private_storage_objects
           (id,tenant_id,owner_id,storage_provider,object_key,file_name,content_type,size_bytes,sha256,scan_status,scanned_at)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'CLEAN',now())`,
         [id, tenantId, ownerId, provider.trim(), privateKey, metadata.fileName, metadata.contentType, metadata.sizeBytes, sha256]);
         return { id, fileName: metadata.fileName, contentType: metadata.contentType, sizeBytes: metadata.sizeBytes, sha256, scanStatus: 'CLEAN' };
       } catch (error) {
-        await cleanup(storage, finalKey ?? quarantineKey);
+        await cleanup(storage, finalKey, quarantineKey);
         throw error;
       }
     }
