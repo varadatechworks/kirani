@@ -22,6 +22,10 @@
 - POST /farmers/me/listings/:id/withdraw requires a reason and withdraws an unallocated listing.
 - Approved listings past their expiry date are automatically transitioned to EXPIRED by the maintenance sweep. Existing procurement allocations are not silently released.
 
+## Farmer settlement batch cancellation
+
+- `POST /admin/farmer-settlements/{settlementId}/cancel` cancels a DRAFT settlement only. The request must include a 5–500 character `reason`. The operation is transactional: the batch is marked `CANCELLED` and its `IN_SETTLEMENT` payable items are returned to `OPEN`; approved or paid settlements cannot be cancelled through this endpoint. The cancellation is audited with the reason and number of reopened payables.
+
 ## Farmer compliance documents
 
 - \`GET /farmers/me/compliance-documents\` — list the authenticated farmer's submitted documents and effective expiry status.
