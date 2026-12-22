@@ -53,3 +53,13 @@ test('farmer mobile workspace loads and displays the farmer-scoped payable regis
   }
   assert.match(source, /No farmer payables have been generated yet/);
 });
+
+
+test('farmer mobile compliance workspace explains expired and rejected document states',()=>{
+ const source=readFileSync(new URL('../apps/mobile/App.js',import.meta.url),'utf8');
+ assert.ok(source.includes("document.status === 'EXPIRED'"));
+ assert.ok(source.includes('This document has expired and is no longer valid for compliance approval.'));
+ assert.ok(source.includes("document.status === 'REJECTED'"));
+ assert.ok(source.includes('This document was rejected. Review the note below'));
+ assert.ok(source.includes('Secure private file upload is not yet enabled in this mobile build.'));
+});
