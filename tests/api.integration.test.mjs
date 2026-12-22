@@ -591,7 +591,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(addresses.status,200);assert.equal(addresses.data.length,1);
   const disposableAddress=await call('customer','/customers/me/addresses',{method:'POST',body:JSON.stringify({label:'Work',recipientName:'CI Customer',phone:'+919876543210',line1:'99 Office Road',line2:'Floor 3',landmark:'Near Metro',locality:'Tech Park',city:'Bengaluru',state:'Karnataka',postalCode:'560103',isDefault:false})});
   assert.equal(disposableAddress.status,200);assert.equal(disposableAddress.data.line2,'Floor 3');assert.equal(disposableAddress.data.landmark,'Near Metro');
-  const invalidAddressArchivePath=await call('customer','/customers/me/addresses/not-a-uuid',{method:'DELETE'});
+  const invalidAddressArchivePath=await call('customer','/customers/me/addresses/aaaaaaaa',{method:'DELETE'});
   assert.equal(invalidAddressArchivePath.status,404);assert.equal(invalidAddressArchivePath.error.code,'ADDRESS_NOT_FOUND');
   const missingAddressDelete=await call('customer','/customers/me/addresses/'+randomUUID(),{method:'DELETE'});
   assert.equal(missingAddressDelete.status,404);assert.equal(missingAddressDelete.error.code,'ADDRESS_NOT_FOUND');
