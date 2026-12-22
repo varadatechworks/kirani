@@ -213,4 +213,12 @@ Verification: mobile validation, backend CI and CodeQL passed for the payable-re
 
 **Progress accounting:** this is a verified increment within farmer finance, not evidence that Kirani overall has crossed a particular percentage. The agreed weighted requirement model, full UAT and provider sign-offs are still required before publishing a product-wide completion figure.
 
-**Important upload gap:** farmer compliance metadata and review workflows exist, but the current API accepts a caller-supplied storage object UUID without proving that a private file exists or has passed malware scanning. Do not treat document upload as production-ready. The upload path must be changed to accept only storage objects created by a trusted private storage service and marked scan-clean; provider configuration and malware scanning remain release blockers.
+**Important upload gap:** the API now requires a tenant- and farmer-owned `private_storage_objects` registry record with `scan_status='CLEAN'`, exact filename/content-type/size match and unused state; the object is consumed atomically on submission. Unknown, unscanned, cross-owner, mismatched and reused object IDs are rejected (migration `0034`, commits `e85b4e9`, `60521be`, `a352e74`). This is a metadata trust boundary, not an upload implementation: no private storage adapter or malware-scanner integration is configured yet. Production uploads remain release-blocked until a trusted service writes verified registry records, malware scan outcomes are authenticated, and tenant-authorized retrieval/retention controls are implemented.
+
+
+## Compliance upload trust-boundary hardening — 2026-12-23
+
+- Added migration `0034_private_storage_object_registry.sql` with tenant/owner-scoped object metadata, provider key uniqueness, SHA-256, scan state and one-time consumption fields.
+- Compliance document submission now locks and verifies the registered object, requires a clean scan and exact file metadata, then consumes the object in the same transaction as document creation.
+- PostgreSQL integration tests cover unregistered, pending-scan, cross-owner, metadata-mismatch and reused object rejection.
+- The registry is not an upload provider. The private storage and malware-scanning adapter remains an explicit external integration and production release blocker.
