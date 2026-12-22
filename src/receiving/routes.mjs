@@ -12,6 +12,39 @@ export async function handleGoodsReceiptRoutes(ctx){
   requireRole(auth,'admin');const q=await db.query(`SELECT p.id AS product_id,p.name AS product_name,p.base_unit,COALESCE(sum(il.quantity_available) FILTER(WHERE il.status='AVAILABLE' AND (il.expires_on IS NULL OR il.expires_on>=CURRENT_DATE)),0)::text AS available_quantity,count(il.id)::int AS lot_count,count(il.id) FILTER(WHERE il.status='QUARANTINED')::int AS quarantined_lots FROM products p LEFT JOIN inventory_lots il ON il.product_id=p.id AND il.tenant_id=p.tenant_id WHERE p.tenant_id=$1 GROUP BY p.id ORDER BY p.name LIMIT 200`,[auth.tenantId]);
   return send(res,q.rows.map(x=>({productId:x.product_id,productName:x.product_name,unitCode:x.base_unit,availableQuantity:x.available_quantity,lotCount:x.lot_count,quarantinedLots:x.quarantined_lots})),cid),true;
  }
+ if(method==='GET'&&path==='/api/v1/admin/procurement/reconciliation'){
+  requireRole(auth,'admin');
+  const q=await db.query(`WITH line_totals AS (
+   SELECT po.id AS po_id,COUNT(i.id)::int AS line_count,
+    COALESCE(sum(i.quantity_ordered),0)::text AS quantity_ordered,
+    COALESCE(sum(i.quantity_accepted),0)::text AS quantity_accepted,
+    COALESCE(sum(i.quantity_received),0)::text AS quantity_received,
+    COALESCE(sum(i.quantity_quality_accepted),0)::text AS quantity_quality_accepted,
+    COALESCE(sum(i.quantity_rejected),0)::text AS quantity_rejected
+   FROM procurement_orders po LEFT JOIN procurement_order_items i ON i.procurement_order_id=po.id AND i.tenant_id=po.tenant_id
+   WHERE po.tenant_id=$1 GROUP BY po.id
+  ), payable_totals AS (
+   SELECT procurement_order_id,COUNT(*)::int AS payable_count,
+    COALESCE(sum(gross_minor),0)::text AS gross_minor,
+    COALESCE(sum(deduction_minor),0)::text AS deduction_minor,
+    COALESCE(sum(net_minor),0)::text AS net_minor,
+    COALESCE(sum(net_minor) FILTER(WHERE status='OPEN'),0)::text AS open_minor,
+    COALESCE(sum(net_minor) FILTER(WHERE status='IN_SETTLEMENT'),0)::text AS in_settlement_minor,
+    COALESCE(sum(net_minor) FILTER(WHERE status='SETTLED'),0)::text AS settled_minor,
+    COALESCE(sum(net_minor) FILTER(WHERE status='ON_HOLD'),0)::text AS on_hold_minor
+   FROM farmer_payables WHERE tenant_id=$1 GROUP BY procurement_order_id
+  )
+  SELECT po.id,po.po_number,po.status,po.created_at,u.id AS farmer_id,u.display_name AS farmer_name,
+   lt.line_count,lt.quantity_ordered,lt.quantity_accepted,lt.quantity_received,lt.quantity_quality_accepted,lt.quantity_rejected,
+   COALESCE(pt.payable_count,0)::int AS payable_count,COALESCE(pt.gross_minor,'0') AS gross_minor,
+   COALESCE(pt.deduction_minor,'0') AS deduction_minor,COALESCE(pt.net_minor,'0') AS net_minor,
+   COALESCE(pt.open_minor,'0') AS open_minor,COALESCE(pt.in_settlement_minor,'0') AS in_settlement_minor,
+   COALESCE(pt.settled_minor,'0') AS settled_minor,COALESCE(pt.on_hold_minor,'0') AS on_hold_minor
+  FROM procurement_orders po JOIN users u ON u.id=po.farmer_id
+  JOIN line_totals lt ON lt.po_id=po.id LEFT JOIN payable_totals pt ON pt.procurement_order_id=po.id
+  WHERE po.tenant_id=$1 ORDER BY po.created_at DESC LIMIT 200`,[auth.tenantId]);
+  return send(res,q.rows.map(x=>({purchaseOrderId:x.id,poNumber:x.po_number,status:x.status,createdAt:x.created_at,farmer:{id:x.farmer_id,name:x.farmer_name},lineCount:x.line_count,quantities:{ordered:String(x.quantity_ordered),farmerAccepted:String(x.quantity_accepted),received:String(x.quantity_received),qualityAccepted:String(x.quantity_quality_accepted),rejected:String(x.quantity_rejected)},payables:{count:x.payable_count,grossMinor:String(x.gross_minor),deductionMinor:String(x.deduction_minor),netMinor:String(x.net_minor),openMinor:String(x.open_minor),inSettlementMinor:String(x.in_settlement_minor),settledMinor:String(x.settled_minor),onHoldMinor:String(x.on_hold_minor)}})),cid),true;
+ }
  const match=path.match(/^\/api\/v1\/admin\/procurement\/orders\/([0-9a-f-]+)\/receipts$/i);
  if(!match)return false;
  requireRole(auth,'admin');if(!uuid.test(match[1]))fail(404,'PROCUREMENT_ORDER_NOT_FOUND','Purchase order was not found.');
