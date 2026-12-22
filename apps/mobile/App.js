@@ -39,6 +39,7 @@ export default function App() {
   const [farmerQuoteHistory, setFarmerQuoteHistory] = useState([]);
   const [farmerComplianceDocs, setFarmerComplianceDocs] = useState([]);
   const [farmerSettlementHistory, setFarmerSettlementHistory] = useState([]);
+  const [farmerPayables, setFarmerPayables] = useState([]);
   const [farmerListings, setFarmerListings] = useState([]);
   const [farmerListingDrafts, setFarmerListingDrafts] = useState({});
   const [farmerQuoteDrafts, setFarmerQuoteDrafts] = useState({});
@@ -102,14 +103,15 @@ export default function App() {
         setProcurementReconciliation([]);
         setFarmerOrders([]); setFarmerProfile(null); setDashboard(null); setOrders([]); setError('');
       } else if (identity.roles?.includes('farmer')) {
-        const [profile, purchaseOrders, rfqs, listings, quoteHistory, complianceDocs, settlementHistory] = await Promise.all([
+        const [profile, purchaseOrders, rfqs, listings, quoteHistory, complianceDocs, settlementHistory, payables] = await Promise.all([
           apiRequest('/farmers/me/profile', { token: activeToken }),
           apiRequest('/farmers/me/procurement-orders', { token: activeToken }),
           apiRequest('/farmers/me/procurement/rfqs', { token: activeToken }),
           apiRequest('/farmers/me/listings', { token: activeToken }),
           apiRequest('/farmers/me/procurement/quotes', { token: activeToken }),
           apiRequest('/farmers/me/compliance-documents', { token: activeToken }),
-          apiRequest('/farmers/me/settlements', { token: activeToken })
+          apiRequest('/farmers/me/settlements', { token: activeToken }),
+          apiRequest('/farmers/me/payables', { token: activeToken })
         ]);
         setProcurementReconciliation([]);
         setFarmerProfile(profile || null);
@@ -120,6 +122,7 @@ export default function App() {
         setFarmerQuoteHistory(Array.isArray(quoteHistory) ? quoteHistory : []);
         setFarmerComplianceDocs(Array.isArray(complianceDocs) ? complianceDocs : []);
          setFarmerSettlementHistory(Array.isArray(settlementHistory) ? settlementHistory : []);
+         setFarmerPayables(Array.isArray(payables) ? payables : []);
         setDashboard(null); setOrders([]); setError('');
       } else {
         setDashboard(null); setOrders([]); setFarmerOrders([]);
@@ -597,6 +600,16 @@ export default function App() {
           <Text style={styles.orderId}>{po.poNumber}</Text><Text style={styles.body}>Status: {po.status} · Expected: {po.expectedDeliveryDate}</Text>
           {(po.items || []).map(item => <Text key={item.id} style={styles.caption}>{item.quantityOrdered} {item.unitCode} · {money(item.lineTotalMinor, 'INR')}</Text>)}
           {po.status === 'ISSUED' && <View style={styles.orderTop}><View style={{ flex: 1 }}><Button title="Accept" onPress={() => respondToPurchaseOrder(po.id, 'accept')} disabled={farmerBusy} /></View><View style={{ flex: 1 }}><Button title="Decline" secondary onPress={() => respondToPurchaseOrder(po.id, 'reject')} disabled={farmerBusy} /></View></View>}
+        </View>)}
+      </View>}
+      {principal?.roles?.includes('farmer') && <View style={styles.card}>
+        <View style={styles.sectionHead}><Text style={styles.sectionTitle}>My payable register</Text><Text style={styles.caption}>{farmerPayables.length} items</Text></View>
+        <Text style={styles.body}>Review accepted procurement quantities, deductions and the current payable state. Amounts are calculated and controlled by Kirani finance.</Text>
+        {farmerPayables.length === 0 ? <Text style={styles.body}>No farmer payables have been generated yet.</Text> : farmerPayables.map(item => <View key={item.id} style={styles.orderCard}>
+          <View style={styles.orderTop}><Text style={styles.orderId}>PO {String(item.procurementOrderId || '').slice(0, 8) || '—'}</Text><Text style={styles.amount}>{item.status}</Text></View>
+          <Text style={styles.body}>Accepted quantity {item.quantityAccepted}</Text>
+          <Text style={styles.caption}>Gross {money(item.grossMinor, 'INR')} · Deductions {money(item.deductionMinor, 'INR')} · Net {money(item.netMinor, 'INR')}</Text>
+          <Text style={styles.caption}>Recorded {item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : '—'}</Text>
         </View>)}
       </View>}
       {principal?.roles?.includes('farmer') && <View style={styles.card}>
