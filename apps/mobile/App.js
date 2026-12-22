@@ -50,6 +50,8 @@ export default function App() {
   const [orderPreview, setOrderPreview] = useState(null);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkoutKey, setCheckoutKey] = useState('');
+  const [cancellationDrafts, setCancellationDrafts] = useState({});
+  const [cancellingOrderId, setCancellingOrderId] = useState('');
   const [catalogueBusy, setCatalogueBusy] = useState(false);
   const [principal, setPrincipal] = useState(null);
   const [busy, setBusy] = useState(true);
@@ -104,6 +106,20 @@ export default function App() {
   }, []);
 
   useEffect(() => { if (token) loadOrders(token); }, [token, loadOrders]);
+
+  const cancelCustomerOrder = async orderId => {
+    const reason = String(cancellationDrafts[orderId] || '').trim();
+    if (reason.length < 3) { setError('Enter a cancellation reason of at least 3 characters.'); return; }
+    setCancellingOrderId(orderId); setError(''); setNotice('');
+    try {
+      const result = await apiRequest('/orders/' + orderId + '/cancel', { token, method: 'POST', body: { reason } });
+      const refundCount = Array.isArray(result.refundRequests) ? result.refundRequests.length : 0;
+      setCancellationDrafts(current => { const next = { ...current }; delete next[orderId]; return next; });
+      setNotice(refundCount ? 'Order cancelled. ' + refundCount + ' refund request(s) were created for operations review.' : 'Order cancelled successfully.');
+      await loadOrders(token);
+    } catch (e) { setError(e.message); }
+    finally { setCancellingOrderId(''); }
+  };
 
   const connect = async () => {
     const value = draftToken.trim();
@@ -443,6 +459,10 @@ export default function App() {
                 <View style={styles.orderTop}><Text style={styles.orderId}>Order {String(item.id).slice(0, 8)}</Text><Text style={styles.amount}>{money(item.totalMinor, item.currency)}</Text></View>
                 <Text style={styles.body}>{item.fulfilmentStatus || 'Status unavailable'} · Payment {item.paymentStatus || '—'}</Text>
                 <Text style={styles.caption}>{item.createdAt ? new Date(item.createdAt).toLocaleDateString('en-IN') : ''}</Text>
+                {item.fulfilmentStatus === 'PLACED' && <View style={{ gap: 8, marginTop: 8 }}>
+                  <TextInput accessibilityLabel={'Cancellation reason for order ' + String(item.id).slice(0, 8)} placeholder="Reason for cancellation" value={cancellationDrafts[item.id] || ''} onChangeText={value => setCancellationDrafts(current => ({ ...current, [item.id]: value }))} style={styles.input} maxLength={500} />
+                  <Button title={cancellingOrderId === item.id ? 'Cancelling…' : 'Request cancellation'} secondary onPress={() => cancelCustomerOrder(item.id)} disabled={!!cancellingOrderId || refreshing} />
+                </View>}
               </View>) :
             <View style={styles.card}><Text style={styles.body}>Your account is authenticated. Additional role-specific features are being connected.</Text></View>
       }
