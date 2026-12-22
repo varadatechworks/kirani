@@ -555,7 +555,9 @@ export default function App() {
         <View style={styles.sectionHead}><Text style={styles.sectionTitle}>Compliance documents</Text><Text style={styles.caption}>{farmerComplianceDocs.length} records</Text></View>
         {farmerComplianceDocs.length === 0 ? <Text style={styles.body}>No compliance documents submitted. Secure private file upload is not yet enabled in this mobile build.</Text> : farmerComplianceDocs.map(document => <View key={document.id} style={styles.orderCard}>
           <Text style={styles.orderId}>{document.documentType} · {document.fileName}</Text>
-          <Text style={styles.caption}>{document.status}{document.expiresOn ? ' · Expires '+document.expiresOn : ''}</Text>
+          <Text style={styles.caption}>{document.status}{document.expiresOn ? ' · Expires '+document.expiresOn : ' · No expiry date recorded'}</Text>
+          {document.status === 'EXPIRED' && <Message error>This document has expired and is no longer valid for compliance approval. Prepare a new valid document for resubmission.</Message>}
+          {document.status === 'REJECTED' && <Message error>This document was rejected. Review the note below and prepare a corrected document.</Message>}
           {!!document.reviewNote && <Message>{document.reviewNote}</Message>}
         </View>)}
       </View>}
