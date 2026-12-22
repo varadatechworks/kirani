@@ -606,6 +606,19 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(repeatedAddressDelete.status,404);
   const afterAddressArchive=await call('customer','/customers/me/addresses');
   assert.equal(afterAddressArchive.status,200);assert.deepEqual(afterAddressArchive.data.map(x=>x.id),[address.data.id]);
+  const concurrentDefaultPayload=n=>({label:'Concurrent '+n,recipientName:'CI Customer',phone:'+919876543210',line1:n+' Parallel Road',locality:'Tech Park',city:'Bengaluru',state:'Karnataka',postalCode:'560103',isDefault:true});
+  const concurrentDefaults=await Promise.all([call('customer','/customers/me/addresses',{method:'POST',body:JSON.stringify(concurrentDefaultPayload('A'))}),call('customer','/customers/me/addresses',{method:'POST',body:JSON.stringify(concurrentDefaultPayload('B'))})]);
+  assert.equal(concurrentDefaults.every(x=>x.status===200),true);
+  const concurrentAddressIds=concurrentDefaults.map(x=>x.data.id);
+  let afterConcurrentDefaults=await call('customer','/customers/me/addresses');
+  assert.equal(afterConcurrentDefaults.data.filter(x=>x.isDefault).length,1,'concurrent address creation must retain exactly one default');
+  for(const id of concurrentAddressIds){await call('customer','/customers/me/addresses/'+id,{method:'DELETE'});}
+  const afterConcurrentArchive=await call('customer','/customers/me/addresses');
+  assert.equal(afterConcurrentArchive.data.length,1);
+  assert.equal(afterConcurrentArchive.data[0].id,address.data.id);
+  assert.equal(afterConcurrentArchive.data[0].isDefault,true);
+  const cannotUnsetOnlyDefault=await call('customer','/customers/me/addresses/'+address.data.id,{method:'PUT',body:JSON.stringify({label:'Home',recipientName:'CI Customer',phone:'+919876543210',line1:'1 Test Road',locality:'Test Layout',city:'Bengaluru',state:'Karnataka',postalCode:'560001',isDefault:false})});
+  assert.equal(cannotUnsetOnlyDefault.status,200);assert.equal(cannotUnsetOnlyDefault.data.isDefault,true);
   const deliveryDate=(await pool.query('SELECT (current_date+1)::text AS d')).rows[0].d;
   const preview=await call('customer','/customers/me/orders/preview',{method:'POST',body:JSON.stringify({cycleId:cycle,addressId:address.data.id,deliveryDate})});
   assert.equal(preview.status,200);assert.equal(preview.data.items.length,1);assert.equal(preview.data.totalMinor,'17000');
