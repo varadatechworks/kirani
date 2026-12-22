@@ -24,7 +24,7 @@
 
 ## Farmer settlement batch cancellation
 
-- `POST /admin/farmer-settlements/{settlementId}/cancel` cancels a DRAFT settlement only. The request must include a 5–500 character `reason`. The operation is transactional: the batch is marked `CANCELLED` and its `IN_SETTLEMENT` payable items are returned to `OPEN`; approved or paid settlements cannot be cancelled through this endpoint. The cancellation is audited with the reason and number of reopened payables.
+- `POST /admin/farmer-settlements/{settlementId}/cancel` cancels a DRAFT settlement only. The request must include a 5–500 character `reason`. The operation is transactional: the batch is marked `CANCELLED` and its `IN_SETTLEMENT` payable items are returned to `OPEN`; approved or paid settlements cannot be cancelled through this endpoint. The cancellation is audited with the reason and number of reopened payables. Historical settlement items are retained with `released_at` set, allowing the reopened payable to be included in a later settlement without deleting the original audit trail.
 
 ## Farmer compliance documents
 
