@@ -82,3 +82,17 @@ test('RFQ workspaces are wired to tenant-scoped admin and farmer APIs',()=>{
   assert.ok(admin.includes('Award & create PO'));
   assert.ok(farmer.includes('Submit quotation'));
 });
+
+
+test('farmer compliance workspaces expose expiry states and admin review filters',()=>{
+  const admin=readFileSync(new URL('admin-procurement.js',publicDir),'utf8');
+  const farmer=readFileSync(new URL('farmer-workspace.js',publicDir),'utf8');
+  assert.ok(admin.includes('id="apComplianceFilter"'));
+  for(const status of ['PENDING','APPROVED','EXPIRED','REJECTED'])assert.ok(admin.includes('value="'+status+'"'),'admin compliance filter missing '+status);
+  assert.ok(admin.includes('complianceCounts.EXPIRED'));
+  assert.ok(admin.includes('Expired — a new valid document must be submitted'));
+  assert.ok(admin.includes('Private metadata · no public file links'));
+  assert.ok(farmer.includes("d.status==='EXPIRED'"));
+  assert.ok(farmer.includes('This document has expired and is no longer valid for compliance approval.'));
+  assert.ok(farmer.includes('Secure file upload is not yet enabled'));
+});
