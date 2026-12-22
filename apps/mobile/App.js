@@ -473,6 +473,14 @@ export default function App() {
         <Button title={farmerBusy ? 'Saving…' : 'Submit farm profile'} onPress={saveFarmerProfile} disabled={farmerBusy} />
       </View>}
       {principal?.roles?.includes('farmer') && <View style={styles.card}>
+        <View style={styles.sectionHead}><Text style={styles.sectionTitle}>My farm listings</Text><Text style={styles.caption}>{farmerListings.length} records</Text></View>
+        {farmerListings.length === 0 ? <Text style={styles.body}>No farm listings submitted.</Text> : farmerListings.map(listing => <View key={listing.id} style={styles.orderCard}>
+          <Text style={styles.orderId}>{listing.productName} · {listing.status}</Text>
+          <Text style={styles.caption}>Available {listing.availableQuantity} {listing.unitCode} · Allocated {listing.allocatedQuantity || 0} · Expires {listing.expiresOn || '—'}</Text>
+          {!!listing.reviewNote && <Message>{listing.reviewNote}</Message>}
+        </View>)}
+      </View>}
+      {principal?.roles?.includes('farmer') && <View style={styles.card}>
         <View style={styles.sectionHead}><Text style={styles.sectionTitle}>Compliance documents</Text><Text style={styles.caption}>{farmerComplianceDocs.length} records</Text></View>
         {farmerComplianceDocs.length === 0 ? <Text style={styles.body}>No compliance documents submitted. Secure private file upload is not yet enabled in this mobile build.</Text> : farmerComplianceDocs.map(document => <View key={document.id} style={styles.orderCard}>
           <Text style={styles.orderId}>{document.documentType} · {document.fileName}</Text>
