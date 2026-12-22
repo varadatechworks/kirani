@@ -206,6 +206,12 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const listing=await call('farmer','/farmers/me/listings',{method:'POST',body:JSON.stringify({productId:product.data.id,availableQuantity:50,unitCode:'KG'})});
   assert.equal(listing.status,200);assert.equal(listing.data.status,'SUBMITTED');
   const farmerListingList=await call('farmer','/farmers/me/listings');assert.equal(farmerListingList.status,200);assert.ok(farmerListingList.data.some(x=>x.id===listing.data.id));
+
+  const editedListing=await call('farmer','/farmers/me/listings/'+listing.data.id,{method:'PUT',body:JSON.stringify({availableQuantity:55,priceMinor:8250,expiresOn:'2099-12-31'})});
+  assert.equal(editedListing.status,200);assert.equal(editedListing.data.status,'SUBMITTED');assert.equal(Number(editedListing.data.availableQuantity),55);
+  const invalidListingEdit=await call('farmer','/farmers/me/listings/'+listing.data.id,{method:'PUT',body:JSON.stringify({availableQuantity:0,priceMinor:-1,expiresOn:'not-a-date'})});
+  assert.equal(invalidListingEdit.status,422);assert.equal(invalidListingEdit.error.code,'LISTING_UPDATE_INVALID');
+
   const pending=await call('admin','/admin/listings');
   assert.equal(pending.status,200);assert.equal(pending.data.length,1);
   const decision=await call('admin','/admin/listings/'+listing.data.id+'/decision',{method:'POST',body:JSON.stringify({decision:'approve',reason:'CI approval verification'})});
@@ -214,6 +220,13 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(farmerProfile.status,200);assert.equal(farmerProfile.data.verificationStatus,'PENDING');
   const farmerProfiles=await call('admin','/admin/farmer-profiles');
   assert.equal(farmerProfiles.status,200);assert.equal(farmerProfiles.data.length,1);
+  const withdrawableListing=await call('farmer','/farmers/me/listings',{method:'POST',body:JSON.stringify({productId:product.data.id,availableQuantity:5,unitCode:'KG',expiresOn:'2099-12-31'})});
+  assert.equal(withdrawableListing.status,200);
+  const listingWithdrawn=await call('farmer','/farmers/me/listings/'+withdrawableListing.data.id+'/withdraw',{method:'POST',body:JSON.stringify({reason:'Seasonal supply is no longer available'})});
+  assert.equal(listingWithdrawn.status,200);assert.equal(listingWithdrawn.data.status,'WITHDRAWN');
+  const duplicateListingWithdrawal=await call('farmer','/farmers/me/listings/'+withdrawableListing.data.id+'/withdraw',{method:'POST',body:JSON.stringify({reason:'Duplicate withdrawal'})});
+  assert.equal(duplicateListingWithdrawal.status,409);assert.equal(duplicateListingWithdrawal.error.code,'LISTING_STATE_CONFLICT');
+
   const farmerApproval=await call('admin','/admin/farmer-profiles/'+userIds.farmer+'/decision',{method:'POST',body:JSON.stringify({decision:'approve',reason:'CI identity and farm verification'})});
   assert.equal(farmerApproval.status,200);assert.equal(farmerApproval.data.verificationStatus,'APPROVED');
 
