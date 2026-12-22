@@ -21,6 +21,53 @@ export async function handleFarmerProcurementRoutes(ctx){
   const next={approve:'APPROVED',reject:'REJECTED',suspend:'SUSPENDED'}[b.decision];
   const r=await transaction(async c=>{const q=await c.query('SELECT * FROM farmer_profiles WHERE farmer_id=$1 AND tenant_id=$2 FOR UPDATE',[profileDecision[1],auth.tenantId]);if(!q.rowCount)fail(404,'FARMER_PROFILE_NOT_FOUND','Farmer profile was not found.');if(q.rows[0].farmer_id===auth.userId)fail(403,'MAKER_CHECKER_REQUIRED','A farmer cannot review their own profile.');const u=await c.query('UPDATE farmer_profiles SET verification_status=$1,verification_note=$2,verified_by=$3,verified_at=now(),updated_at=now() WHERE id=$4 RETURNING *',[next,b.reason.trim(),auth.userId,q.rows[0].id]);await audit(c,auth,cid,'farmer_profile.'+b.decision,'farmer_profile',q.rows[0].id,{reason:b.reason.trim()});return u.rows[0];});return send(res,profileShape(r),cid),true;
  }
+
+ if(path==='/api/v1/farmers/me/compliance-documents'&&method==='GET'){
+  requireRole(auth,'farmer');
+  const q=await db.query("SELECT id,document_type,storage_object_id,file_name,content_type,size_bytes,expires_on,status,review_note,submitted_at,reviewed_at,created_at,updated_at,CASE WHEN status='APPROVED' AND expires_on IS NOT NULL AND expires_on<current_date THEN 'EXPIRED' ELSE status END AS effective_status FROM farmer_compliance_documents WHERE tenant_id=$1 AND farmer_id=$2 ORDER BY created_at DESC LIMIT 100",[auth.tenantId,auth.userId]);
+  return send(res,q.rows.map(x=>({id:x.id,documentType:x.document_type,storageObjectId:x.storage_object_id,fileName:x.file_name,contentType:x.content_type,sizeBytes:x.size_bytes,expiresOn:x.expires_on?String(x.expires_on).slice(0,10):null,status:x.effective_status,reviewNote:x.review_note,submittedAt:x.submitted_at,reviewedAt:x.reviewed_at,createdAt:x.created_at,updatedAt:x.updated_at})),cid),true;
+ }
+ if(path==='/api/v1/farmers/me/compliance-documents'&&method==='POST'){
+  requireRole(auth,'farmer');const b=await bodyJson(req);
+  const types=['LAND_RECORD','FARM_REGISTRATION','FPO_REGISTRATION','BANK_PROOF','TAX_REGISTRATION','OTHER'];
+  const mime=['application/pdf','image/jpeg','image/png'];
+  if(!types.includes(b.documentType)||!uuid.test(b.storageObjectId)||typeof b.fileName!=='string'||b.fileName.trim().length<1||b.fileName.trim().length>160||!mime.includes(b.contentType)||!Number.isSafeInteger(b.sizeBytes)||b.sizeBytes<1||b.sizeBytes>10485760||(b.expiresOn!==undefined&&b.expiresOn!==null&&!validDate(b.expiresOn))||(b.notes!==undefined&&(typeof b.notes!=='string'||b.notes.length>500)))fail(422,'FARMER_DOCUMENT_VALIDATION','Provide a supported document type, private storage object ID, file name, PDF/JPEG/PNG type and a file size up to 10 MB.');
+  if(b.expiresOn&&b.expiresOn<new Date().toISOString().slice(0,10))fail(422,'FARMER_DOCUMENT_EXPIRY_INVALID','Document expiry date cannot be in the past.');
+  const r=await transaction(async c=>{
+   const profile=await c.query('SELECT id,verification_status FROM farmer_profiles WHERE tenant_id=$1 AND farmer_id=$2 FOR UPDATE',[auth.tenantId,auth.userId]);
+   if(!profile.rowCount)fail(409,'FARMER_PROFILE_REQUIRED','Submit your farm profile before adding compliance documents.');
+   if(profile.rows[0].verification_status==='SUSPENDED')fail(409,'FARMER_PROFILE_SUSPENDED','A suspended farmer profile cannot submit compliance documents.');
+   const q=await c.query("INSERT INTO farmer_compliance_documents(tenant_id,farmer_id,farmer_profile_id,document_type,storage_object_id,file_name,content_type,size_bytes,expires_on,notes,status) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'PENDING') RETURNING *",[auth.tenantId,auth.userId,profile.rows[0].id,b.documentType,b.storageObjectId,b.fileName.trim(),b.contentType,b.sizeBytes,b.expiresOn??null,b.notes?.trim()||null]);
+   await c.query("INSERT INTO farmer_compliance_document_events(tenant_id,document_id,actor_id,event_type,reason) VALUES($1,$2,$3,'SUBMITTED',$4)",[auth.tenantId,q.rows[0].id,auth.userId,b.notes?.trim()||'Document submitted for verification']);
+   await audit(c,auth,cid,'farmer_compliance_document.submitted','farmer_compliance_document',q.rows[0].id,{documentType:b.documentType});
+   return q.rows[0];
+  });
+  return send(res,{id:r.id,documentType:r.document_type,storageObjectId:r.storage_object_id,fileName:r.file_name,contentType:r.content_type,sizeBytes:r.size_bytes,expiresOn:r.expires_on?String(r.expires_on).slice(0,10):null,status:r.status,submittedAt:r.submitted_at},cid),true;
+ }
+ if(method==='GET'&&path==='/api/v1/admin/farmer-compliance-documents'){
+  requireRole(auth,'admin');
+  const q=await db.query("SELECT d.*,u.display_name AS farmer_name,CASE WHEN d.status='APPROVED' AND d.expires_on IS NOT NULL AND d.expires_on<current_date THEN 'EXPIRED' ELSE d.status END AS effective_status FROM farmer_compliance_documents d JOIN users u ON u.id=d.farmer_id WHERE d.tenant_id=$1 ORDER BY CASE WHEN d.status='PENDING' THEN 0 ELSE 1 END,d.created_at DESC LIMIT 200",[auth.tenantId]);
+  return send(res,q.rows.map(x=>({id:x.id,farmerId:x.farmer_id,farmerName:x.farmer_name,documentType:x.document_type,fileName:x.file_name,contentType:x.content_type,sizeBytes:x.size_bytes,expiresOn:x.expires_on?String(x.expires_on).slice(0,10):null,status:x.effective_status,reviewNote:x.review_note,submittedAt:x.submitted_at,reviewedAt:x.reviewed_at,createdAt:x.created_at})),cid),true;
+ }
+ const documentDecision=path.match(/^\/api\/v1\/admin\/farmer-compliance-documents\/([0-9a-f-]+)\/decision$/i);
+ if(method==='POST'&&documentDecision){
+  requireRole(auth,'admin');if(!uuid.test(documentDecision[1]))fail(404,'FARMER_DOCUMENT_NOT_FOUND','Farmer compliance document was not found.');
+  const b=await bodyJson(req);if(!['approve','reject'].includes(b.decision)||typeof b.reason!=='string'||b.reason.trim().length<3||b.reason.trim().length>500)fail(422,'FARMER_DOCUMENT_DECISION_INVALID','Choose approve or reject and provide a reason (3–500 characters).');
+  const next=b.decision==='approve'?'APPROVED':'REJECTED';
+  const r=await transaction(async c=>{
+   const q=await c.query('SELECT * FROM farmer_compliance_documents WHERE id=$1 AND tenant_id=$2 FOR UPDATE',[documentDecision[1],auth.tenantId]);
+   if(!q.rowCount)fail(404,'FARMER_DOCUMENT_NOT_FOUND','Farmer compliance document was not found.');
+   if(q.rows[0].farmer_id===auth.userId)fail(403,'MAKER_CHECKER_REQUIRED','A farmer cannot review their own compliance document.');
+   if(q.rows[0].status!=='PENDING')fail(409,'FARMER_DOCUMENT_STATE_CONFLICT','Only pending compliance documents can be reviewed. Submit a new version after rejection or expiry.');
+   if(next==='APPROVED'&&q.rows[0].expires_on&&String(q.rows[0].expires_on).slice(0,10)<new Date().toISOString().slice(0,10))fail(409,'FARMER_DOCUMENT_EXPIRED','An expired document cannot be approved.');
+   const u=await c.query('UPDATE farmer_compliance_documents SET status=$1,review_note=$2,reviewed_by=$3,reviewed_at=now(),updated_at=now() WHERE id=$4 AND tenant_id=$5 RETURNING *',[next,b.reason.trim(),auth.userId,documentDecision[1],auth.tenantId]);
+   await c.query('INSERT INTO farmer_compliance_document_events(tenant_id,document_id,actor_id,event_type,reason) VALUES($1,$2,$3,$4,$5)',[auth.tenantId,documentDecision[1],auth.userId,next,b.reason.trim()]);
+   await audit(c,auth,cid,'farmer_compliance_document.'+b.decision,'farmer_compliance_document',documentDecision[1],{farmerId:q.rows[0].farmer_id,reason:b.reason.trim()});
+   return u.rows[0];
+  });
+  return send(res,{id:r.id,status:r.status,reviewNote:r.review_note,reviewedAt:r.reviewed_at},cid),true;
+ }
+
  if(method==='GET'&&path==='/api/v1/admin/procurement/approval-policy'){
   requireRole(auth,'admin');
   const q=await db.query('SELECT enabled,threshold_minor,updated_at FROM procurement_approval_policies WHERE tenant_id=$1',[auth.tenantId]);
