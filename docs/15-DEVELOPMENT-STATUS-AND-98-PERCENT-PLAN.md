@@ -231,3 +231,12 @@ Verification: mobile validation, backend CI and CodeQL passed for the payable-re
 - Each expiry transition and its system audit event are committed atomically; failures roll back the batch.
 - Added worker tests for missing pool, competing worker, expiry event recording and rollback on audit persistence failure.
 - This completes the backend expiry state transition. Real storage and malware-scanner adapters remain external release blockers.
+
+
+## Farmer compliance workspace UX — 2026-12-23
+
+- Admin procurement workspace now filters compliance documents by pending, approved, expired and rejected status, and shows total/pending/expired counts.
+- Expired records are visibly called out so reviewers do not mistake an old approval for a currently valid document.
+- Farmer workspace explicitly explains expired and rejected states, including the need to prepare a corrected/new document.
+- UI contract tests assert the filter options, status messaging and that secure upload remains disabled until provider integration is available.
+- This is a status/review UX improvement only. It does not add document download, public links or file upload capabilities.
