@@ -223,6 +223,8 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const invalidFarmerDocument=await call('farmer','/farmers/me/compliance-documents',{method:'POST',body:JSON.stringify({documentType:'LAND_RECORD',storageObjectId:'not-a-uuid',fileName:'bad.exe',contentType:'application/x-msdownload',sizeBytes:99999999})});
   assert.equal(invalidFarmerDocument.status,422);assert.equal(invalidFarmerDocument.error.code,'FARMER_DOCUMENT_VALIDATION');
   const adminDocuments=await call('admin','/admin/farmer-compliance-documents');assert.equal(adminDocuments.status,200);assert.ok(adminDocuments.data.some(x=>x.id===farmerDocuments.data.id));
+  const otherTenantDocuments=await call('otherAdmin','/admin/farmer-compliance-documents');assert.equal(otherTenantDocuments.status,200);assert.equal(otherTenantDocuments.data.length,0);
+  const farmerAdminDocuments=await call('farmer','/admin/farmer-compliance-documents');assert.equal(farmerAdminDocuments.status,403);
   const documentApproval=await call('admin','/admin/farmer-compliance-documents/'+farmerDocuments.data.id+'/decision',{method:'POST',body:JSON.stringify({decision:'approve',reason:'CI document verification passed'})});
   assert.equal(documentApproval.status,200);assert.equal(documentApproval.data.status,'APPROVED');
   const duplicateDocumentDecision=await call('admin2','/admin/farmer-compliance-documents/'+farmerDocuments.data.id+'/decision',{method:'POST',body:JSON.stringify({decision:'reject',reason:'Duplicate review must be blocked'})});
