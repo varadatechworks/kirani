@@ -232,7 +232,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(farmerApproval.status,200);assert.equal(farmerApproval.data.verificationStatus,'APPROVED');
 
   const uploadedStorageObjectId=randomUUID();
-  await pool.query("INSERT INTO private_storage_objects(id,tenant_id,owner_id,storage_provider,object_key,file_name,content_type,size_bytes,sha256,scan_status,scanned_at) VALUES($1,$2,$3,'test','tenant-private/'||$1,'land-record.pdf','application/pdf',2048,$4,'CLEAN',now())",[uploadedStorageObjectId,tenant,userIds.farmer,'a'.repeat(64)]);
+  await pool.query("INSERT INTO private_storage_objects(id,tenant_id,owner_id,storage_provider,object_key,file_name,content_type,size_bytes,sha256,scan_status,scanned_at) VALUES($1,$2,$3,'test','tenant-private/'||$1::text,'land-record.pdf','application/pdf',2048,$4,'CLEAN',now())",[uploadedStorageObjectId,tenant,userIds.farmer,'a'.repeat(64)]);
   const farmerDocuments=await call('farmer','/farmers/me/compliance-documents',{method:'POST',body:JSON.stringify({documentType:'LAND_RECORD',storageObjectId:uploadedStorageObjectId,fileName:'land-record.pdf',contentType:'application/pdf',sizeBytes:2048,expiresOn:'2099-12-31',notes:'CI test submission'})});
   assert.equal(farmerDocuments.status,200);assert.equal(farmerDocuments.data.status,'PENDING');
   const farmerDocumentList=await call('farmer','/farmers/me/compliance-documents');assert.equal(farmerDocumentList.status,200);assert.ok(farmerDocumentList.data.some(x=>x.id===farmerDocuments.data.id));
@@ -241,11 +241,11 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const unregisteredUpload=await call('farmer','/farmers/me/compliance-documents',{method:'POST',body:JSON.stringify({documentType:'LAND_RECORD',storageObjectId:randomUUID(),fileName:'unverified.pdf',contentType:'application/pdf',sizeBytes:2048})});
   assert.equal(unregisteredUpload.status,409);assert.equal(unregisteredUpload.error.code,'FARMER_DOCUMENT_UPLOAD_NOT_VERIFIED');
    const pendingUploadId=randomUUID();
-   await pool.query("INSERT INTO private_storage_objects(id,tenant_id,owner_id,storage_provider,object_key,file_name,content_type,size_bytes,sha256,scan_status) VALUES($1,$2,$3,'test','tenant-private/'||$1,'pending.pdf','application/pdf',1024,$4,'PENDING')",[pendingUploadId,tenant,userIds.farmer,'b'.repeat(64)]);
+   await pool.query("INSERT INTO private_storage_objects(id,tenant_id,owner_id,storage_provider,object_key,file_name,content_type,size_bytes,sha256,scan_status) VALUES($1,$2,$3,'test','tenant-private/'||$1::text,'pending.pdf','application/pdf',1024,$4,'PENDING')",[pendingUploadId,tenant,userIds.farmer,'b'.repeat(64)]);
    const pendingUpload=await call('farmer','/farmers/me/compliance-documents',{method:'POST',body:JSON.stringify({documentType:'LAND_RECORD',storageObjectId:pendingUploadId,fileName:'pending.pdf',contentType:'application/pdf',sizeBytes:1024})});
    assert.equal(pendingUpload.status,409);assert.equal(pendingUpload.error.code,'FARMER_DOCUMENT_UPLOAD_NOT_VERIFIED');
    const otherOwnerUploadId=randomUUID();
-   await pool.query("INSERT INTO private_storage_objects(id,tenant_id,owner_id,storage_provider,object_key,file_name,content_type,size_bytes,sha256,scan_status,scanned_at) VALUES($1,$2,$3,'test','tenant-private/'||$1,'other-owner.pdf','application/pdf',1024,$4,'CLEAN',now())",[otherOwnerUploadId,tenant,userIds.admin,'c'.repeat(64)]);
+   await pool.query("INSERT INTO private_storage_objects(id,tenant_id,owner_id,storage_provider,object_key,file_name,content_type,size_bytes,sha256,scan_status,scanned_at) VALUES($1,$2,$3,'test','tenant-private/'||$1::text,'other-owner.pdf','application/pdf',1024,$4,'CLEAN',now())",[otherOwnerUploadId,tenant,userIds.admin,'c'.repeat(64)]);
    const otherOwnerUpload=await call('farmer','/farmers/me/compliance-documents',{method:'POST',body:JSON.stringify({documentType:'LAND_RECORD',storageObjectId:otherOwnerUploadId,fileName:'other-owner.pdf',contentType:'application/pdf',sizeBytes:1024})});
    assert.equal(otherOwnerUpload.status,409);assert.equal(otherOwnerUpload.error.code,'FARMER_DOCUMENT_UPLOAD_NOT_VERIFIED');
    const metadataMismatch=await call('farmer','/farmers/me/compliance-documents',{method:'POST',body:JSON.stringify({documentType:'LAND_RECORD',storageObjectId:uploadedStorageObjectId,fileName:'renamed.pdf',contentType:'application/pdf',sizeBytes:2048})});
