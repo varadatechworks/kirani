@@ -48,9 +48,11 @@ Bundle identifiers are provisional: `com.varadatechworks.kirani`. Confirm owners
 ## Current app scope
 
 - Secure local token storage and disconnect.
-- Customer order list with refresh, loading, empty and error states.
-- Role-aware home shell and API health/identity status.
-- Accessible touch targets, safe-area layout and network error messaging.
+- Customer catalogue, recurring basket, address selection, server-priced order preview and idempotent order placement.
+- Customer order history and cancellation for eligible `PLACED` orders; the cancellation reason is required and the API may create refund requests for operations review.
+- Role-aware admin overview, farmer profile/procurement responses, mill job acceptance/material receipt/stage capture and delivery assignment/POD workflows.
+- Delivery POD captures location when permission is granted and records item-level delivered/refused quantities, recipient, reason and COD amount.
+- Secure local token storage, disconnect/session revocation, accessible touch targets, safe-area layout and network error messaging.
 - API client sends bearer tokens and correlation references through server errors.
 
-Further native feature screens (catalogue/basket/checkout, farmer profile/listings, mill processing, packing/QR scanning, delivery/POD and admin/finance) should be added against verified API contracts rather than mocked endpoints.
+Known native-app gaps: production sign-in/OTP/MFA/recovery and refresh-token rotation; native Razorpay checkout; push notifications/deep links; offline write queue and conflict resolution; packing/QR scanning; full admin finance/refund operations; device-matrix testing, signing and store release. These must be implemented and verified against approved provider contracts rather than mocked.
