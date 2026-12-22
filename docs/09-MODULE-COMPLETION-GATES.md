@@ -95,7 +95,7 @@ Updated after inventory, processing, traceability, delivery, loyalty, engagement
 | Packaging and QR traceability | 95% | 92% | 95% | Customer-facing source/batch trace page, generated SVG QR label, print action and PII-minimized trace response; token revocation, scan-device matrix and browser E2E remain |
 | Delivery slots and proof of delivery | 88% | 87% | 91% | COD-to-payment reconciliation, photo/signature evidence, failed-delivery reattempts and route E2E; native operator flow now covers assigned route, GPS start and item-level POD |
 | Payments and refunds | 82% | 78% | 88% | Razorpay order-intent creation, checkout UI, raw-body HMAC webhook verification, capture idempotency, amount/currency checks, event exception register and offline reconciliation; live credentials, provider certification and automated refund API remain |
-| Farmer payables and settlement | 85% | 80% | 88% | Bank payout integration, tax/fee policy, settlement reversal and statement export |
+| Farmer payables and settlement | 85% | 85% | 90% | Farmer mobile payable register and settlement/payment history are now API-wired and covered by mobile contract tests; remaining: bank payout integration, tax/fee policy, settlement reversal, statement export and physical-device UAT |
 | Loyalty wallet and conversion | 92% | 88% | 92% | Effective-dated conversion, immutable point-value snapshots, expiry-aware point lots, FEFO redemption, expiry sweep and one-level direct referrals; refund clawback/debt and deeper effective-date scenarios remain |
 | Notifications and support | 90% | 84% | 90% | Opt-in email outbox, Resend worker with retry/backoff, masked delivery register, admin broadcast UI and in-app inbox; SMS/WhatsApp, template management, SLA/escalation, campaigns and delivery receipts remain |
 | Reports and analytics | 75% | 70% | 80% | Operations, finance reconciliation and traceability/quality aggregates; date filters, drill-down, exports, scheduled snapshots and source-ledger cross-checks remain |
@@ -235,3 +235,12 @@ The source-level security register and BuildPro comparison are maintained in [14
 ## Security hardening evidence update — 2026-12-05
 
 The previous snapshot's statement that the first dependency-audit and CodeQL runs were pending is superseded by the successful CI evidence in [backend CI #629](https://github.com/varadatechworks/kirani/actions/runs/47535288993), [mobile CI #30](https://github.com/varadatechworks/kirani/actions/runs/47535014513), [CodeQL #45](https://github.com/varadatechworks/kirani/actions/runs/47535423695) and [CodeQL #63](https://github.com/varadatechworks/kirani/actions/runs/47536793689). Successful CodeQL execution does not mean alerts are triaged. Later branch CI #659 passed the session-containment and role-negative regression increment; database timeout changes are being verified in the latest run. See the current evidence and open gates in `docs/14-SECURITY-THREAT-MODEL-AND-CONTROLS.md` and `docs/15-DEVELOPMENT-STATUS-AND-98-PERCENT-PLAN.md`.
+
+
+### Farmer finance mobile increment — 2026-12-23
+
+- Farmer mobile now loads the authenticated farmer's own payable register and settlement/payment history from `GET /farmers/me/payables` and `GET /farmers/me/settlements`.
+- The payable view shows procurement reference, accepted quantity, gross, deductions, net and status. The settlement view shows settlement number, status, gross, deductions, net, creation/payment dates and bank/UTR reference.
+- The views are read-only and do not let farmers alter finance data or record a payment.
+- Commits: `9a1e66d` (settlement history), `67cf464` (mobile tests), `1bf82d3` (API documentation), `ffe5ea9` (payable register), `89ae14d` (payable tests), `377742e` (API documentation).
+- Backend CI, mobile validation and CodeQL passed for `ffe5ea9`; backend CI and CodeQL passed for `89ae14d`. Additional finance response-contract tests are running on the latest test-only commits.
