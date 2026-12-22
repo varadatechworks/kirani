@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { runInventoryExpirySweep } from '../src/workers/maintenance.mjs';
+import { runInventoryExpirySweep, runFarmerListingExpirySweep } from '../src/workers/maintenance.mjs';
 import { runNotificationEmailSweep } from '../src/workers/notifications.mjs';
 
 function maintenancePool({ locked = true, reservations = [], items = [], lotFound = true, failOn = '' } = {}) {
@@ -212,4 +212,44 @@ test('notification email worker tolerates advisory unlock failure and still rele
  const result=await runNotificationEmailSweep(fixture.pool,{apiKey:'key',from:'no-reply@example.test',fetchImpl:async()=>({ok:true,status:200,json:async()=>({id:'unused'})})});
  assert.deepEqual(result,{sent:0,failed:0,skipped:false,claimed:0});
  assert.equal(fixture.state.released,true);
+});
+
+
+function farmerListingExpiryPool({ locked = true, rowCount = 2, failOn = '' } = {}) {
+  const state = { queries: [], released: false };
+  const client = {
+    async query(sql) {
+      state.queries.push(sql);
+      if (sql.includes('pg_try_advisory_lock')) return { rows: [{ locked }] };
+      if (failOn && sql.includes(failOn)) throw new Error('listing expiry query failed');
+      if (sql.includes("UPDATE farmer_listings SET status='EXPIRED'")) return { rows: [], rowCount };
+      return { rows: [], rowCount: 1 };
+    },
+    release() { state.released = true; }
+  };
+  return { pool: { connect: async () => client }, state };
+}
+
+test('farmer listing expiry worker skips missing pool and a competing worker', async () => {
+  assert.deepEqual(await runFarmerListingExpirySweep(null), { expiredListings: 0, skipped: true });
+  const fixture = farmerListingExpiryPool({ locked: false });
+  assert.deepEqual(await runFarmerListingExpirySweep(fixture.pool), { expiredListings: 0, skipped: true });
+  assert.equal(fixture.state.released, true);
+});
+
+test('farmer listing expiry worker expires approved past-date listings under advisory lock', async () => {
+  const fixture = farmerListingExpiryPool({ rowCount: 3 });
+  assert.deepEqual(await runFarmerListingExpirySweep(fixture.pool), { expiredListings: 3, skipped: false });
+  assert.ok(fixture.state.queries.some(sql => sql.includes("status='APPROVED' AND expires_on<current_date")));
+  assert.ok(fixture.state.queries.includes('COMMIT'));
+  assert.ok(fixture.state.queries.some(sql => sql.includes('pg_advisory_unlock')));
+  assert.equal(fixture.state.released, true);
+});
+
+test('farmer listing expiry worker rolls back on database failure and releases resources', async () => {
+  const fixture = farmerListingExpiryPool({ failOn: "UPDATE farmer_listings SET status='EXPIRED'" });
+  await assert.rejects(() => runFarmerListingExpirySweep(fixture.pool), /listing expiry query failed/);
+  assert.ok(fixture.state.queries.includes('ROLLBACK'));
+  assert.ok(fixture.state.queries.some(sql => sql.includes('pg_advisory_unlock')));
+  assert.equal(fixture.state.released, true);
 });
