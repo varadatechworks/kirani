@@ -14,6 +14,14 @@
 - Use If-Match/ETag or version field for mutable resources to prevent lost updates.
 - APIs return stable error codes and correlation ID; never leak stack traces or provider secrets.
 
+## Farmer listing lifecycle
+
+- GET /farmers/me/listings includes each listing's expiresOn.
+- POST /farmers/me/listings accepts an optional expiresOn; when omitted, the listing expires after 90 days.
+- PUT /farmers/me/listings/:id lets the owning farmer update available quantity, unit price and expiry. The listing is resubmitted for admin review; edits are blocked while purchase-order allocations exist.
+- POST /farmers/me/listings/:id/withdraw requires a reason and withdraws an unallocated listing.
+- Approved listings past their expiry date are automatically transitioned to EXPIRED by the maintenance sweep. Existing procurement allocations are not silently released.
+
 ## Farmer compliance documents
 
 - \`GET /farmers/me/compliance-documents\` — list the authenticated farmer's submitted documents and effective expiry status.
