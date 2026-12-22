@@ -33,6 +33,7 @@ export default function App() {
   const [farmerOrders, setFarmerOrders] = useState([]);
   const [farmerRfqs, setFarmerRfqs] = useState([]);
   const [farmerQuoteHistory, setFarmerQuoteHistory] = useState([]);
+  const [farmerComplianceDocs, setFarmerComplianceDocs] = useState([]);
   const [farmerListings, setFarmerListings] = useState([]);
   const [farmerQuoteDrafts, setFarmerQuoteDrafts] = useState({});
   const [processingJobs, setProcessingJobs] = useState([]);
@@ -85,12 +86,13 @@ export default function App() {
         setProcessingJobs(Array.isArray(jobs) ? jobs : []);
         setFarmerOrders([]); setFarmerProfile(null); setDashboard(null); setOrders([]); setError('');
       } else if (identity.roles?.includes('farmer')) {
-        const [profile, purchaseOrders, rfqs, listings, quoteHistory] = await Promise.all([
+        const [profile, purchaseOrders, rfqs, listings, quoteHistory, complianceDocs] = await Promise.all([
           apiRequest('/farmers/me/profile', { token: activeToken }),
           apiRequest('/farmers/me/procurement-orders', { token: activeToken }),
           apiRequest('/farmers/me/procurement/rfqs', { token: activeToken }),
           apiRequest('/farmers/me/listings', { token: activeToken }),
-          apiRequest('/farmers/me/procurement/quotes', { token: activeToken })
+          apiRequest('/farmers/me/procurement/quotes', { token: activeToken }),
+          apiRequest('/farmers/me/compliance-documents', { token: activeToken })
         ]);
         setFarmerProfile(profile || null);
         if (profile) setFarmDraft({ farmName: profile.farmName || '', farmType: profile.farmType || 'INDIVIDUAL', village: profile.village || '', taluk: profile.taluk || '', district: profile.district || '', state: profile.state || 'Karnataka', postalCode: profile.postalCode || '', farmArea: profile.farmArea || '', farmAreaUnit: profile.farmAreaUnit || 'ACRE' });
@@ -98,6 +100,7 @@ export default function App() {
         setFarmerRfqs(Array.isArray(rfqs) ? rfqs : []);
         setFarmerListings(Array.isArray(listings) ? listings : []);
         setFarmerQuoteHistory(Array.isArray(quoteHistory) ? quoteHistory : []);
+        setFarmerComplianceDocs(Array.isArray(complianceDocs) ? complianceDocs : []);
         setDashboard(null); setOrders([]); setError('');
       } else {
         setDashboard(null); setOrders([]); setFarmerOrders([]);
@@ -381,7 +384,7 @@ export default function App() {
     } finally {
       await SecureStore.deleteItemAsync(TOKEN_KEY);
       setToken(null); setPrincipal(null); setOrders([]); setDashboard(null);
-      setFarmerProfile(null); setFarmerOrders([]); setFarmerRfqs([]); setFarmerQuoteHistory([]); setFarmerListings([]); setFarmerQuoteDrafts({}); setProcessingJobs([]); setDeliveryAssignments([]);
+      setFarmerProfile(null); setFarmerOrders([]); setFarmerRfqs([]); setFarmerQuoteHistory([]); setFarmerComplianceDocs([]); setFarmerListings([]); setFarmerQuoteDrafts({}); setProcessingJobs([]); setDeliveryAssignments([]);
       setActiveDelivery(null); setActiveProcessingJob(null); setBusy(false);
     }
   };
@@ -468,6 +471,14 @@ export default function App() {
         <Text style={styles.caption}>Profile status: {farmerProfile?.verificationStatus || 'Not submitted'}</Text>
         {!!farmerProfile?.verificationNote && <Message>{farmerProfile.verificationNote}</Message>}
         <Button title={farmerBusy ? 'Saving…' : 'Submit farm profile'} onPress={saveFarmerProfile} disabled={farmerBusy} />
+      </View>}
+      {principal?.roles?.includes('farmer') && <View style={styles.card}>
+        <View style={styles.sectionHead}><Text style={styles.sectionTitle}>Compliance documents</Text><Text style={styles.caption}>{farmerComplianceDocs.length} records</Text></View>
+        {farmerComplianceDocs.length === 0 ? <Text style={styles.body}>No compliance documents submitted. Secure private file upload is not yet enabled in this mobile build.</Text> : farmerComplianceDocs.map(document => <View key={document.id} style={styles.orderCard}>
+          <Text style={styles.orderId}>{document.documentType} · {document.fileName}</Text>
+          <Text style={styles.caption}>{document.status}{document.expiresOn ? ' · Expires '+document.expiresOn : ''}</Text>
+          {!!document.reviewNote && <Message>{document.reviewNote}</Message>}
+        </View>)}
       </View>}
       {principal?.roles?.includes('farmer') && <View style={styles.card}>
         <View style={styles.sectionHead}><Text style={styles.sectionTitle}>My quotation history</Text><Text style={styles.caption}>{farmerQuoteHistory.length} offers</Text></View>
