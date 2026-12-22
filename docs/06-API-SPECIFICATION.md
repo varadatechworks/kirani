@@ -254,3 +254,9 @@ Webhook endpoint must verify provider signature against raw request body, enforc
 - Redact provider payloads and PII from logs.
 - Error response includes correlation ID; support staff can use it without seeing secrets.
 - Generate OpenAPI 3.1 from route schemas and add contract tests before implementation release.
+
+## Farmer mobile settlement history
+
+- The farmer mobile workspace consumes `GET /farmers/me/settlements`, which is scoped by the authenticated farmer and tenant.
+- It displays each settlement number, status, gross amount, deductions, net payable, creation/payment dates and the bank/UTR reference when recorded.
+- This is a read-only view. Farmers cannot approve settlements, alter payable amounts or mark a payment as received from this screen.
