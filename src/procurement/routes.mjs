@@ -210,6 +210,13 @@ export async function handleFarmerProcurementRoutes(ctx){
    GROUP BY r.id,p.name,v.id,v.status,v.unit_price_minor ORDER BY r.quote_deadline ASC LIMIT 100`,[auth.tenantId,auth.userId]);
   return send(res,q.rows.map(x=>({...rfqShape(x),myQuote:x.my_quote_id?{id:x.my_quote_id,status:x.my_quote_status,unitPriceMinor:x.my_unit_price_minor}:null})),cid),true;
  }
+ if(method==='GET'&&path==='/api/v1/farmers/me/procurement/quotes'){
+  requireRole(auth,'farmer');
+  const q=await db.query(`SELECT v.id,v.rfq_id,r.rfq_number,r.status AS rfq_status,p.name AS product_name,v.offered_quantity::text AS offered_quantity,v.unit_price_minor::text AS unit_price_minor,v.expected_delivery_date::text AS expected_delivery_date,v.valid_until::text AS valid_until,v.status,v.notes,v.created_at,v.updated_at
+   FROM procurement_rfq_quotes v JOIN procurement_rfqs r ON r.id=v.rfq_id AND r.tenant_id=v.tenant_id JOIN products p ON p.id=r.product_id AND p.tenant_id=r.tenant_id
+   WHERE v.tenant_id=$1 AND v.farmer_id=$2 ORDER BY v.updated_at DESC,v.created_at DESC LIMIT 200`,[auth.tenantId,auth.userId]);
+  return send(res,q.rows.map(x=>({id:x.id,rfqId:x.rfq_id,rfqNumber:x.rfq_number,rfqStatus:x.rfq_status,productName:x.product_name,offeredQuantity:x.offered_quantity,unitPriceMinor:x.unit_price_minor,expectedDeliveryDate:x.expected_delivery_date,validUntil:x.valid_until,status:x.status,notes:x.notes,createdAt:x.created_at,updatedAt:x.updated_at})),cid),true;
+ }
  const rfqQuote=path.match(/^\/api\/v1\/farmers\/me\/procurement\/rfqs\/([0-9a-f-]+)\/quotes$/i);
  if(method==='POST'&&rfqQuote){
   requireRole(auth,'farmer');if(!uuid.test(rfqQuote[1]))fail(404,'PROCUREMENT_RFQ_NOT_FOUND','The quotation request was not found.');
