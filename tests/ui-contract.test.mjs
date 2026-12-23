@@ -117,6 +117,19 @@ test('demo workspaces keep preview actions local and provide real feedback',()=>
   assert.ok(demo.includes('Nothing was sent to Kirani API.'),'local actions must disclose that no API call was made');
 });
 
+test('connected customer and farmer views suppress static demo placeholders',()=>{
+  assert.ok(html.includes('data-customer-nav="home"'));
+  assert.ok(html.includes('data-customer-nav="basket"'));
+  assert.ok(html.includes('data-customer-nav="orders"'));
+  assert.ok(html.includes('data-customer-nav="profile"'));
+  assert.ok(html.includes("item.setAttribute('role','button')"));
+  assert.ok(html.includes("item.onkeydown=event=>"));
+  assert.ok(html.includes("$('#customerApp .customer-demo-category-title')?.classList.add('hidden')"));
+  assert.ok(html.includes("$('#customerApp .mobile-banner button')?.classList.add('hidden')"));
+  assert.ok(html.includes("$('#farmerApp .farmer-grid, #farmerApp .section-title, #farmerApp .product-list').forEach"));
+  assert.ok(html.includes("Namaskara, '+(kiraniUser.displayName||'farmer')"));
+});
+
 test('connected operator roles are routed only to their authorized workspace navigation',()=>{
   assert.ok(html.includes("function applyRoleNavigation()"));
   assert.ok(html.includes("$('[data-page]').forEach(button=>{button.hidden="));
