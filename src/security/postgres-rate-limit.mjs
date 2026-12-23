@@ -1,4 +1,4 @@
-import {createHash} from 'node:crypto';
+import {createHmac} from 'node:crypto';
 import {isIP} from 'node:net';
 
 /**
@@ -6,8 +6,9 @@ import {isIP} from 'node:net';
  * so limits are consistent across application replicas. The caller must fail
  * closed if the database is unavailable; do not silently fall back to memory.
  */
-export function createPostgresRateLimiter({db,limit=120,windowMs=60_000,trustProxy=false,maxKeyLength=128}={}){
+export function createPostgresRateLimiter({db,limit=120,windowMs=60_000,trustProxy=false,keySecret}={}){
  if(!db||typeof db.query!=='function')throw new TypeError('A PostgreSQL query client is required');
+ if(typeof keySecret!=='string'||Buffer.byteLength(keySecret)<32)throw new TypeError('A rate-limit key secret of at least 32 bytes is required');
  if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(windowMs)||windowMs<1000||typeof trustProxy!=='boolean')throw new TypeError('Invalid PostgreSQL rate limiter configuration');
  const clientAddress=req=>{
   const remote=typeof req?.socket?.remoteAddress==='string'&&req.socket.remoteAddress.trim()?req.socket.remoteAddress.trim():'unknown';
@@ -19,7 +20,7 @@ export function createPostgresRateLimiter({db,limit=120,windowMs=60_000,trustPro
  };
  async function consume(req){
   const address=clientAddress(req);
-  const keyHash=createHash('sha256').update(address).digest('hex');
+  const keyHash=createHmac('sha256',keySecret).update(address).digest('hex');
   const result=await db.query(`INSERT INTO api_rate_limit_buckets(key_hash,window_started_at,request_count,updated_at)
    VALUES($1,clock_timestamp(),1,clock_timestamp())
    ON CONFLICT(key_hash) DO UPDATE SET
