@@ -6,7 +6,7 @@
 - [ ] Open the admin dashboard with no API token connected.
 - [ ] Confirm the header shows Preview mode and no credentials are stored in browser storage.
 - [ ] Connect with a short-lived token, verify the button changes to Disconnect, then disconnect and confirm a reload returns to preview mode.
-- [ ] Open Overview, Orders, Catalogue, Farmers, Traceability, Finance, Reports, Support, and Settings from the sidebar.
+- [ ] Open Overview, Orders, Catalogue, Farmers, Traceability, Finance, Reports, Support, Processing & QC, Packing, Delivery, and Settings from the sidebar.
 - [ ] Confirm each workspace shows the DEMO DATA label and the non-persistence disclaimer.
 - [ ] Confirm the primary dashboard action opens the Orders preview.
 - [ ] Search each workspace table by a full and partial value; confirm no-match feedback and clear-search recovery.
