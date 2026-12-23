@@ -49,7 +49,7 @@ Status values: **Not started**, **In progress**, **Code complete**, **UAT verifi
 | Loyalty and referral | Versioned earning/conversion policies, immutable lots, redemption, expiry and reversals | Points balance, ledger, redemption and referral status | Policy effective-date change preserves historical conversion; refunds reverse rewards |
 | Notifications and campaigns | Template/provider adapters, preferences, scheduling, frequency caps, retries and delivery log | Notification inbox, preferences and campaign administration | Provider failure, duplicate suppression, opt-out and locale rendering |
 | Support and feedback | Tickets, SLA, ownership, escalation, resolution and links to order/payment/package | Customer support, admin queue and feedback UX | Unauthorized access, SLA breach and full history |
-| Reports and analytics | Tenant-scoped aggregates, reconciled financial/operational metrics and export controls | Role-specific dashboards, filters, drill-down and accessible charts | Report totals reconcile to source ledgers and respect tenant/role scope |
+| Reports and analytics | Tenant-scoped aggregates, reconciled financial/operational metrics and export controls; date-bounded CSV exports now cap finance rows at 20,000 and neutralize spreadsheet formulas | Role-specific dashboards, filters, drill-down and accessible charts | Report totals reconcile to source ledgers and respect tenant/role scope; scheduled snapshots and drill-down remain |
 | Audit, security and privacy | Append-only audit, retention, redaction, rate limits, secrets, threat mitigations | Clear status/error messaging and safe sensitive-data handling | OWASP/API security, IDOR, injection, abuse, privacy and audit completeness |
 | Localization and accessibility | Locale-aware formats and translatable server messages | Kannada/English, responsive layouts, keyboard/screen-reader support | Locale, currency/date/quantity and accessibility smoke tests |
 | Android and iOS applications | Shared API contracts, secure token storage, push/deep links and release configuration | Native or approved cross-platform customer/farmer/operator experiences | Device matrix, offline/network recovery, app signing and store/UAT release |
@@ -244,3 +244,15 @@ The previous snapshot's statement that the first dependency-audit and CodeQL run
 - The views are read-only and do not let farmers alter finance data or record a payment.
 - Commits: `9a1e66d` (settlement history), `67cf464` (mobile tests), `1bf82d3` (API documentation), `ffe5ea9` (payable register), `89ae14d` (payable tests), `377742e` (API documentation).
 - Backend CI, mobile validation and CodeQL passed for `ffe5ea9`; backend CI and CodeQL passed for `89ae14d`. Additional finance response-contract tests are running on the latest test-only commits.
+
+
+## Backend verification increment — 2026-12-24
+
+- Branch head: `cb2d32fe64fd7f8acc721e6890be98fe4c04e127`.
+- Kirani CI run [51412175171](https://github.com/varadatechworks/kirani/actions/runs/51412175171) passed dependency audit, PostgreSQL migrations and `npm run check`; **154 tests passed, zero failed**.
+- CodeQL run [51412175265](https://github.com/varadatechworks/kirani/actions/runs/51412175265) completed successfully.
+- Added a 20,000-row cap to finance CSV exports. Automated tests cover tenant/date scoping, formula-injection neutralization, CSV quoting, invalid calendar dates, reversed ranges and the maximum date window.
+- Expanded private-document negative tests for unsafe names, empty/unsupported uploads and cleanup retry behavior. Added refund approval tests for tenant isolation, requester/approver separation, already-decided requests and audit evidence.
+- Fixed the page-switch navigation collection bug discovered by CI. This is a frontend regression correction, not a backend completion claim.
+
+These checks verify the current branch CI and static analysis only. They do not establish browser/device UAT, production provider certification, live payouts/refunds, identity-provider configuration, backup restoration or production readiness.
