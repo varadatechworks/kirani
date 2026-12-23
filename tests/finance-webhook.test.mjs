@@ -185,3 +185,58 @@ test('refund approval enforces tenant scope, requester separation and one-way de
   assert.equal(approved.state.response.status, 'APPROVED');
   assert.deepEqual(approved.state.audit, [{ action: 'refund.approved', entity: 'refund_request', entityId: refundId }]);
 });
+
+
+test('refund reconciliation is idempotent for the same external reference and rejects changed references', async () => {
+  const refundId = '66666666-6666-4666-8666-666666666666';
+  const run = async externalReference => {
+    const queries = [];
+    const ctx = {
+      req: { headers: {} }, res: {}, cid: 'refund-replay-test',
+      path: '/api/v1/admin/refunds/' + refundId + '/record-processed', method: 'POST',
+      auth: { tenantId, userId: 'admin-3', roles: ['admin'] },
+      bodyJson: async () => ({ externalReference, reason: 'Bank reconciliation confirmed' }),
+      transaction: async callback => callback({ async query(sql, params = []) {
+        queries.push({ sql, params });
+        if (sql.includes('SELECT * FROM refund_requests')) return { rows: [{ id: refundId, tenant_id: tenantId, order_id: orderId, payment_transaction_id: '77777777-7777-4777-8777-777777777777', amount_minor: '250', status: 'PROCESSED', external_reference: 'bank-ref-123' }], rowCount: 1 };
+        if (sql.includes('SELECT payment_status FROM orders')) return { rows: [{ payment_status: 'PARTIALLY_REFUNDED' }], rowCount: 1 };
+        throw new Error('Unexpected replay query: ' + sql);
+      } }),
+      send: (_res, payload) => payload,
+      fail: (status, code, message) => { throw Object.assign(new Error(message), { status, code }); },
+      requireRole: () => {}
+    };
+    return { result: await handleFinanceRoutes(ctx), queries };
+  };
+  const replay = await run('bank-ref-123');
+  assert.equal(replay.result.replayed, true);
+  assert.equal(replay.result.paymentStatus, 'PARTIALLY_REFUNDED');
+  assert.equal(replay.queries.length, 2);
+  await assert.rejects(() => run('different-bank-ref'), error => error.status === 409 && error.code === 'REFUND_ALREADY_PROCESSED');
+});
+
+test('refund reconciliation blocks when processed plus pending refunds exceed captured funds', async () => {
+  const refundId = '88888888-8888-4888-8888-888888888888';
+  const queries = [];
+  const ctx = {
+    req: { headers: {} }, res: {}, cid: 'refund-reservation-test',
+    path: '/api/v1/admin/refunds/' + refundId + '/record-processed', method: 'POST',
+    auth: { tenantId, userId: 'admin-4', roles: ['admin'] },
+    bodyJson: async () => ({ externalReference: 'bank-ref-456', reason: 'Bank transfer verified' }),
+    transaction: async callback => callback({ async query(sql, params = []) {
+      queries.push({ sql, params });
+      if (sql.includes('SELECT * FROM refund_requests')) return { rows: [{ id: refundId, tenant_id: tenantId, order_id: orderId, payment_transaction_id: '99999999-9999-4999-8999-999999999999', amount_minor: '300', status: 'APPROVED' }], rowCount: 1 };
+      if (sql.includes('SELECT payment_status FROM orders')) return { rows: [{ payment_status: 'PAID' }], rowCount: 1 };
+      if (sql.includes('SELECT * FROM payment_transactions')) return { rows: [{ id: '99999999-9999-4999-8999-999999999999', amount_minor: '1000' }], rowCount: 1 };
+      if (sql.includes('ledger_refunded')) return { rows: [{ ledger_refunded: '400', pending_refunds: '700' }], rowCount: 1 };
+      throw new Error('Unexpected over-reservation query: ' + sql);
+    } }),
+    send: (_res, payload) => payload,
+    fail: (status, code, message) => { throw Object.assign(new Error(message), { status, code }); },
+    requireRole: () => {}
+  };
+  await assert.rejects(() => handleFinanceRoutes(ctx), error => error.status === 409 && error.code === 'REFUND_EXCEEDS_PAYMENT');
+  assert.equal(queries.some(x => x.sql.includes('INSERT INTO payment_ledger')), false);
+  assert.equal(queries.some(x => x.sql.includes('UPDATE refund_requests')), false);
+  assert.ok(queries.some(x => x.sql.includes('FOR UPDATE')));
+});
