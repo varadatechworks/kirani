@@ -33,7 +33,11 @@
 - [ ] Delivery operator: assignment, GPS permission denial, location capture and delivery status.
 - [ ] Customer: catalogue, basket, checkout, order history and order status.
 - [ ] Verify 401/403, validation, conflict, throttling, server and connectivity messages.
-- [ ] Verify customer bottom navigation by mouse, touch and keyboard (Home, Basket, Orders, Profile).\n- [ ] Verify connected farmer mode hides sample dashboard cards and shows live farm profile, compliance, listings, RFQs, procurement orders and earnings.\n- [ ] Verify delivery-only users see only Delivery navigation; mill-only users see only Processing & QC; users with both roles can switch between both.\n- [ ] Verify connected primary actions are enabled only where implemented and labels match the operation.\n- [ ] Verify keyboard-only navigation, visible focus, screen-reader status announcements, and 360px/768px/desktop layouts.
+- [ ] Verify customer bottom navigation by mouse, touch and keyboard (Home, Basket, Orders, Profile).
+- [ ] Verify connected farmer mode hides sample dashboard cards and shows live farm profile, compliance, listings, RFQs, procurement orders and earnings.
+- [ ] Verify delivery-only users see only Delivery navigation; mill-only users see only Processing & QC; users with both roles can switch between both.
+- [ ] Verify connected primary actions are enabled only where implemented and labels match the operation.
+- [ ] Verify keyboard-only navigation, visible focus, screen-reader status announcements, and 360px/768px/desktop layouts.
 
 ## Release gates
 - [ ] Run `npm run check` on the branch and resolve every failure.
