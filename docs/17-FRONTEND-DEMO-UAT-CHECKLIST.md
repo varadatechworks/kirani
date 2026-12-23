@@ -39,6 +39,16 @@
 - [ ] Verify connected primary actions are enabled only where implemented and labels match the operation.
 - [ ] Verify keyboard-only navigation, visible focus, screen-reader status announcements, and 360px/768px/desktop layouts.
 
+## Native mobile UAT (Expo app)
+- [ ] Customer: authenticate, browse live catalogue, edit basket quantities, save basket, create/update address, preview and confirm order, review/cancel eligible orders.
+- [ ] Farmer: authenticate, update farm profile, review compliance expiry/rejection, manage listings, respond to RFQs, review purchase orders and earnings/settlements.
+- [ ] Mill operator: load assigned processing jobs, record stage outputs and QC, verify mass-balance validation and success/error feedback.
+- [ ] Delivery operator: load assigned routes, select an assignment, test GPS permission granted and denied, record delivered/refused quantities and submit POD.
+- [ ] Admin: dashboard, procurement reconciliation, farmer settlement details and refresh/error handling.
+- [ ] Verify access token is kept in secure device storage, sign-out removes it, and a 401 clears the expired token.
+- [ ] Verify keyboard/screen-reader labels, Android small-screen layout, loading/busy state and recovery after connectivity loss.
+- [ ] Record the device model, OS, app build, role and result; do not mark unexecuted device checks as passed.
+
 ## Release gates
 - [ ] Run `npm run check` on the branch and resolve every failure.
 - [ ] Run CodeQL and confirm success.
