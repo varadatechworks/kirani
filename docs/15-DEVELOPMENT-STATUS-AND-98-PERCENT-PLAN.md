@@ -263,3 +263,14 @@ Verification: mobile validation, backend CI and CodeQL passed for the payable-re
 
 
 - Native farmer mobile workspace now explicitly explains expired and rejected compliance document states, including next-step guidance. A mobile source-contract test guards these messages. Secure file upload remains disabled in the mobile client until private storage and scanning are integrated.
+
+
+## Shared API rate-limit hardening — 2026-12-24
+
+- Added a PostgreSQL-backed fixed-window rate limiter so application replicas share the same request budget instead of maintaining independent in-memory counters.
+- Client identifiers are HMAC-SHA-256 pseudonyms; raw IP addresses are not persisted in the rate-limit table.
+- Forwarded client IP is accepted only when proxy trust is enabled and the proxy supplies one validated address; comma-separated chains fall back to the socket peer.
+- The production HTTP handler fails closed with HTTP 503 if the shared limiter store cannot be reached. It does not silently downgrade to per-process memory protection.
+- Migration `0036_shared_api_rate_limits.sql` creates the bucket table and cleanup index. The limiter exposes bounded pruning for expired buckets.
+- Added unit coverage for fixed-window enforcement, HMAC identifier storage, proxy-chain handling, storage failure and bounded cleanup. Production config now requires `API_RATE_LIMIT_STORE=postgres`.
+- External WAF/DDoS protection and multi-region rate-limit consistency remain infrastructure-level release gates; this database limiter is not a substitute for them.
