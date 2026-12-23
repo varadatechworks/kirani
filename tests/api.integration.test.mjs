@@ -56,6 +56,7 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   tokens.revokeAdmin=token('admin');
   tokens.expiredAdmin=token('admin');
   tokens.adminOtherSession=token('admin');
+  tokens.adminSelectedSession=token('admin');
   for(const value of Object.values(tokens)){
     const claims=JSON.parse(Buffer.from(value.split('.')[1],'base64url').toString('utf8'));
     await pool.query('INSERT INTO user_sessions(id,tenant_id,user_id,token_hash,expires_at) VALUES($1,$2,$3,$4,to_timestamp($5))',[claims.sid,claims.tenant_id,claims.sub,createHash('sha256').update(value).digest('hex'),claims.exp]);
@@ -1000,6 +1001,25 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
     assert.equal(denied.error.code,'FORBIDDEN');
   }
 
+  // Session inventory is private to the authenticated user and exposes no token material.
+  const sessionList=await call('admin','/session/sessions');
+  assert.equal(sessionList.status,200);
+  assert.ok(sessionList.data.some(session=>session.current&&session.active));
+  const selectedClaims=JSON.parse(Buffer.from(tokens.adminSelectedSession.split('.')[1],'base64url').toString('utf8'));
+  const selectedSession=sessionList.data.find(session=>session.id===selectedClaims.sid);
+  assert.ok(selectedSession&&!selectedSession.current&&selectedSession.active);
+  assert.equal(Object.keys(selectedSession).some(key=>/token|hash/i.test(key)),false);
+  const revokeCurrentSelected=await call('admin','/session/sessions/'+JSON.parse(Buffer.from(tokens.admin.split('.')[1],'base64url').toString('utf8')).sid+'/revoke',{method:'POST'});
+  assert.equal(revokeCurrentSelected.status,409);
+  assert.equal(revokeCurrentSelected.error.code,'SESSION_CURRENT');
+  const revokeAnotherUsersSession=await call('admin','/session/sessions/'+JSON.parse(Buffer.from(tokens.customer.split('.')[1],'base64url').toString('utf8')).sid+'/revoke',{method:'POST'});
+  assert.equal(revokeAnotherUsersSession.status,404);
+  const revokeSelected=await call('admin','/session/sessions/'+selectedClaims.sid+'/revoke',{method:'POST'});
+  assert.equal(revokeSelected.status,200);
+  assert.equal(revokeSelected.data.revoked,true);
+  const selectedAfterRevoke=await call('adminSelectedSession','/session/me');
+  assert.equal(selectedAfterRevoke.status,401);
+  assert.equal(selectedAfterRevoke.error.code,'SESSION_REVOKED');
   // Users can revoke every other active session without invalidating this session.
   const revokeOthers=await call('admin','/session/revoke-others',{method:'POST'});
   assert.equal(revokeOthers.status,200);
