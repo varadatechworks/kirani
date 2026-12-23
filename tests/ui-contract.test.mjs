@@ -117,6 +117,13 @@ test('demo workspaces keep preview actions local and provide real feedback',()=>
   assert.ok(demo.includes('Nothing was sent to Kirani API.'),'local actions must disclose that no API call was made');
 });
 
+test('web API session can be explicitly disconnected without browser token persistence',()=>{
+  assert.ok(html.includes("title:'Disconnect from Kirani?'"));
+  assert.ok(html.includes("kiraniToken=null;kiraniUser=null;window.location.reload()"));
+  assert.ok(html.includes("$('#connectBtn').textContent='Disconnect'"));
+  assert.ok(html.includes("Credentials are not written to browser storage."));
+});
+
 test('connected customer and farmer views suppress static demo placeholders',()=>{
   assert.ok(html.includes("orders:kiraniToken?'＋ Create cycle':'＋ Create demo order'"));
   assert.ok(html.includes("kiraniToken&&!canUsePrimary?'Use workspace actions'"));
