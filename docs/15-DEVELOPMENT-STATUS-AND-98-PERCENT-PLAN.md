@@ -34,6 +34,16 @@ These are point-in-time runs, not proof that every later commit or every workflo
 - The finance web dashboard and reconciliation API were added in commits `dd3fe5a`, `1f44e28`, `b49bc98`, `a1a7d38` and `33f0d97`. CI and CodeQL both passed for `33f0d97e85d451ae05e4ad847e72f8374e7250cf` (Kirani CI run [51159766044](https://github.com/varadatechworks/kirani/actions/runs/51159766044), CodeQL [51159766194](https://github.com/varadatechworks/kirani/actions/runs/51159766194)).
 - Current feature-branch mobile commits: `f026fe7` (admin reconciliation workspace) and `bdb4bcd` (mobile workspace contract tests). The subsequent CI run is the evidence gate for these changes.
 
+
+## Latest backend verification — 2026-12-24
+
+- Branch head at verification: `cb2d32fe64fd7f8acc721e6890be98fe4c04e127`.
+- Kirani CI [#51412175171](https://github.com/varadatechworks/kirani/actions/runs/51412175171): PostgreSQL migrations and `npm run check` passed; 154 tests passed, zero failures; dependency audit passed.
+- CodeQL [#51412175265](https://github.com/varadatechworks/kirani/actions/runs/51412175265): completed successfully.
+- Finance CSV export now enforces a 20,000-row cap for finance data, preserves tenant/date filtering and neutralizes spreadsheet formula cells. Negative tests cover invalid calendar dates, reversed/oversized ranges, quoting and formula injection.
+- Private-document upload validation/cleanup and refund maker-checker negative tests were expanded. CI also exposed and verified a navigation collection bug fix.
+- These are code/CI checks. They do not close the outstanding production identity-provider, live Razorpay refund, bank payout, secure storage/scanner, privacy retention, monitoring/restore, or UAT gates.
+
 ## 2. Requirement-area status
 
 | Requirement area | Current implementation position | Remaining evidence/work |
@@ -48,7 +58,7 @@ These are point-in-time runs, not proof that every later commit or every workflo
 | Farmer settlements | Payable accrual, deductions, maker-checker batch and bank/UTR reconciliation | Live bank payout API, reversal handling, tax policy and UAT |
 | Loyalty | Versioned policies, snapshots, expiry-aware lots, FEFO redemption and direct referrals | Refund clawback/debt, additional reversal and effective-date tests |
 | Notifications and support | In-app notifications/preferences, email outbox/worker, support queue and messages | SMS/WhatsApp, provider template governance, SLA/escalation and real-provider UAT |
-| Reports | Operations, finance and traceability aggregates | Date filters, drill-down/export, source-ledger reconciliation and access tests |
+| Reports | Operations, finance and traceability aggregates; date-bounded, formula-safe CSV export with a 20,000-row finance cap | Drill-down, scheduled snapshots, source-ledger reconciliation and access tests |
 | Web experience | Responsive role workspaces exist for major workflows | Full browser E2E coverage, accessibility, responsive/device matrix and UX review |
 | Native mobile | Expo SDK 54 project and customer/farmer/mill/delivery/admin slices; secure token storage | Production identity, push/deep links, offline recovery, device permission testing, signing and store release |
 | Identity and account lifecycle | JWT validation, persisted sessions, current DB role/account/tenant checks and session revocation | Managed IdP, sign-in, OTP/MFA, account invitation/activation, recovery, refresh-token rotation, device/session management and key rotation |
