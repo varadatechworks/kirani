@@ -26,12 +26,12 @@
 - [ ] Refresh a preview and confirm the feedback explains that no server request was made.
 
 ## Connected role workspaces (requires authorized test credentials)
-- [ ] Admin: dashboard, monthly cycles, catalogue, procurement/RFQ, traceability, finance, packing, settings.
+- [ ] Admin: dashboard, monthly cycles, catalogue, procurement/RFQ, traceability, finance, reports, support/notifications, packing, settings.
 - [ ] Farmer: listings, RFQ quotations, compliance document status and expiry messaging.
 - [ ] Mill/processing operator: intake, processing batches, QC and output feedback.
 - [ ] Packing operator: pick/pack, label and completion feedback.
 - [ ] Delivery operator: assignment, GPS permission denial, location capture and delivery status.
-- [ ] Customer: catalogue, basket, checkout, order history and order status.
+- [ ] Customer: catalogue, basket, checkout, order history and order status; confirm bottom navigation scrolls to the corresponding live sections.
 - [ ] Verify 401/403, validation, conflict, throttling, server and connectivity messages.
 - [ ] Verify customer bottom navigation by mouse, touch and keyboard (Home, Basket, Orders, Profile).
 - [ ] Verify connected farmer mode hides sample dashboard cards and shows live farm profile, compliance, listings, RFQs, procurement orders and earnings.
