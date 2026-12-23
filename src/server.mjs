@@ -103,7 +103,7 @@ async function route(req,res,cid){
       ORDER BY created_at DESC,id DESC LIMIT 50`,[auth.tenantId,auth.userId,auth.sessionId]);
     return send(res,result.rows.map(row=>({id:row.id,createdAt:row.created_at,expiresAt:row.expires_at,revokedAt:row.revoked_at,current:row.current,active:!row.revoked_at&&new Date(row.expires_at).getTime()>Date.now()})),cid);
   }
-  const revokeOneSession=path.match(/^\\/api\\/v1\\/session\\/sessions\\/([0-9a-f-]{36})\\/revoke$/i);
+  const revokeOneSession=path.match(/^\/api\/v1\/session\/sessions\/([0-9a-f-]{36})\/revoke$/i);
   if(method==='POST'&&revokeOneSession){
     const targetId=revokeOneSession[1];
     if(!uuid.test(targetId))fail(422,'SESSION_ID_INVALID','Session identifier is invalid.');
