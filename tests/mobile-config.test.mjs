@@ -57,3 +57,11 @@ test('mobile app name remains stable across environment configuration', async ()
   const config = await loadConfig({ dev: true, enableDevLogin: 'true' });
   assert.equal(config.APP_NAME, 'Kirani');
 });
+
+test('mobile validation separates Node syntax checks from JSX bundle validation', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const pkg = JSON.parse(await readFile(new URL('../apps/mobile/package.json', import.meta.url), 'utf8'));
+  assert.ok(!pkg.scripts.typecheck.includes('node --check App.js'));
+  assert.ok(pkg.scripts.typecheck.includes('node --check src/api.js'));
+  assert.equal(pkg.scripts['validate:bundle'], 'expo export --platform android');
+});
