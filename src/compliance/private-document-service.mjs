@@ -70,9 +70,10 @@ export function createPrivateDocumentUploadService({ pool, storage, scanner, pro
           throw new PrivateDocumentError(422, scan.status === 'INFECTED' ? 'DOCUMENT_INFECTED' : 'DOCUMENT_SCAN_FAILED',
             scan.status === 'INFECTED' ? 'The document did not pass malware scanning.' : 'The document could not be verified by malware scanning.');
         }
+        // Set the cleanup target before promotion: adapters may write the destination and then fail.
+        finalKey = privateKey;
         const promoted = await storage.promotePrivate({ sourceKey: quarantineKey, destinationKey: privateKey, contentType });
         if (!promoted || promoted.key !== privateKey) throw new PrivateDocumentError(502, 'DOCUMENT_STORAGE_PROMOTION_FAILED', 'The scanned document could not be moved into private storage.');
-        finalKey = privateKey;
         const cleanupFailures = await cleanup(storage, quarantineKey);
         quarantineCleaned = !cleanupFailures.has(quarantineKey);
         await pool.query(`INSERT INTO private_storage_objects
