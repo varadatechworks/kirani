@@ -85,6 +85,8 @@ test('notification email worker sends claimed messages and releases its advisory
     from: 'no-reply@example.test',
     fetchImpl: async (_url, options) => {
       assert.equal(options.headers.authorization, 'Bearer resend-test-key');
+      assert.equal(options.headers['Idempotency-Key'], 'kirani-notification-mail-1');
+      assert.ok(options.signal instanceof AbortSignal);
       assert.ok(options.body.includes('customer@example.test'));
       return { ok: true, status: 200, json: async () => ({ id: 'provider-message-1' }) };
     }
