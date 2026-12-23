@@ -6,7 +6,9 @@
   farmers:[{name:'Ramesh Gowda',village:'Doddaballapura',offer:'Desi cow ghee · 40 L',status:'Pending review'},{name:'Lakshmi Narayan',village:'Devanahalli',offer:'Red rice · 250 kg',status:'Verified'},{name:'Siddappa M',village:'Nelamangala',offer:'Toor dal · 180 kg',status:'Pending review'}],
   batches:[{code:'LOT-RR-221',product:'Red rice',source:'Lakshmi Narayan',status:'QC cleared',packages:42},{code:'LOT-GH-104',product:'Cow ghee',source:'Ramesh Gowda',status:'In processing',packages:0},{code:'LOT-TD-088',product:'Toor dal',source:'Siddappa M',status:'Trace linked',packages:26}],
   tickets:[{id:'SUP-031',subject:'Delivery slot change',customer:'Ananya Rao',status:'Open'},{id:'SUP-032',subject:'Product quality query',customer:'Vikram S',status:'In progress'}],
-  financeNotes:[],\n  processing:[{batch:'LOT-RR-221',input:'Red rice · 120 kg',stage:'Milling',qc:'Awaiting QC',notes:'—'},{batch:'LOT-TD-088',input:'Toor dal · 80 kg',stage:'Cleaning',qc:'QC cleared',notes:'Moisture within limit'}],\n  packing:[{order:'ORD-1048',customer:'Ananya Rao',items:'4 lines',packages:2,status:'Ready to pack',packedBy:'—'},{order:'ORD-1049',customer:'Vikram S',items:'3 lines',packages:1,status:'In progress',packedBy:'—'}],
+  financeNotes:[],
+  processing:[{batch:'LOT-RR-221',input:'Red rice · 120 kg',stage:'Milling',qc:'Awaiting QC',notes:'—'},{batch:'LOT-TD-088',input:'Toor dal · 80 kg',stage:'Cleaning',qc:'QC cleared',notes:'Moisture within limit'}],
+  packing:[{order:'ORD-1048',customer:'Ananya Rao',items:'4 lines',packages:2,status:'Ready to pack',packedBy:'—'},{order:'ORD-1049',customer:'Vikram S',items:'3 lines',packages:1,status:'In progress',packedBy:'—'}],
   deliveries:[{order:'ORD-1048',customer:'Ananya Rao',slot:'Tomorrow · 9–12',status:'Assigned',notes:'—'},{order:'ORD-1049',customer:'Vikram S',slot:'Tomorrow · 12–3',status:'Out for delivery',notes:'—'}]
  };
  const pages={
