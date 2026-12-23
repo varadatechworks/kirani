@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { createPrivateDocumentUploadService, PrivateDocumentError } from '../src/compliance/private-document-service.mjs';
 
 const pdf = Buffer.from('%PDF-1.7\\nsecure fixture');
-function fixture({ scanStatus = 'CLEAN', failInsert = false, failQuarantineDeleteOnce = false, configured = true } = {}) {
+function fixture({ scanStatus = 'CLEAN', failInsert = false, failPromoteAfterWrite = false, failQuarantineDeleteOnce = false, configured = true } = {}) {
   const state = { calls: [], rows: [], deletedKeys: [] };
   const pool = configured ? { async query(sql, params) {
     state.calls.push('register');
@@ -14,7 +14,7 @@ function fixture({ scanStatus = 'CLEAN', failInsert = false, failQuarantineDelet
   } } : null;
   const storage = configured ? {
     async uploadQuarantine(input) { state.calls.push('quarantine'); state.quarantine = input; return { key: input.key }; },
-    async promotePrivate(input) { state.calls.push('promote'); state.promoted = input; return { key: input.destinationKey }; },
+    async promotePrivate(input) { state.calls.push('promote'); state.promoted = input; if (failPromoteAfterWrite) throw new Error('promotion acknowledgement lost'); return { key: input.destinationKey }; },
     async deleteObject(input) { state.calls.push('delete'); state.deletedKeys.push(input.key); if (failQuarantineDeleteOnce && input.key.startsWith('quarantine/')) { failQuarantineDeleteOnce = false; throw new Error('temporary storage cleanup failure'); } state.deleted = input.key; }
   } : null;
   const scanner = configured ? { async scanPrivateObject(input) { state.calls.push('scan'); state.scanInput = input; return { status: scanStatus, key: input.key, sha256: input.sha256 }; } } : null;
@@ -78,7 +78,7 @@ test('invalid file names, mismatched signatures and oversized documents are reje
   }
 });
 
-test('database registration failure deletes the promoted private object', async () => {
+test('partial private promotion failure removes both destination and quarantine objects', async () => {\n  const f = fixture({ failPromoteAfterWrite: true });\n  await assert.rejects(() => f.service.upload(input), /promotion acknowledgement lost/);\n  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('private/')).length, 1);\n  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('quarantine/')).length, 1);\n});\n\ntest('database registration failure deletes the promoted private object', async () => {
   const f = fixture({ failInsert: true });
   await assert.rejects(() => f.service.upload(input), /database unavailable/);
   assert.deepEqual(f.state.calls, ['quarantine', 'scan', 'promote', 'delete', 'register', 'delete']);
