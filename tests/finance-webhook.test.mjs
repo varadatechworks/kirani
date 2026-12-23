@@ -127,3 +127,41 @@ test('finance admin refund and settlement registers return tenant-scoped records
   assert.equal(sent[1][0].settlementNumber, 'SET-1');
   assert.equal(sent[1][0].netMinor, '900');
 });
+
+test('refund approval enforces tenant scope, requester separation and one-way decision state', async () => {
+  const refundId = '55555555-5555-4555-8555-555555555555';
+  const run = async ({ row, actor = 'admin-2', body = { decision: 'APPROVE', reason: 'Reviewed supporting evidence' } }) => {
+    const state = { queries: [], audit: [] };
+    const client = { async query(sql, params = []) {
+      state.queries.push({ sql, params });
+      if (sql.includes('SELECT * FROM refund_requests')) return { rows: row ? [row] : [], rowCount: row ? 1 : 0 };
+      if (sql.includes('UPDATE refund_requests')) return { rows: [{ id: refundId, status: params[0] }], rowCount: 1 };
+      return { rows: [], rowCount: 1 };
+    } };
+    const ctx = {
+      req: { headers: {} }, res: {}, cid: 'refund-approval-test',
+      path: '/api/v1/admin/refunds/' + refundId + '/decision', method: 'POST',
+      auth: { tenantId, userId: actor, roles: ['admin'] },
+      db: { query: async () => ({ rows: [], rowCount: 0 }) },
+      bodyJson: async () => body,
+      transaction: async callback => callback(client),
+      audit: async (_client, _auth, _cid, action, entity, entityId) => state.audit.push({ action, entity, entityId }),
+      send: (_res, payload) => { state.response = payload; return payload; },
+      fail: (status, code, message) => { throw Object.assign(new Error(message), { status, code }); },
+      requireRole: () => {}
+    };
+    return { ctx, state };
+  };
+  const requested = { id: refundId, tenant_id: tenantId, requested_by: 'customer-1', status: 'REQUESTED' };
+  const self = run({ row: { ...requested, requested_by: 'admin-2' }, actor: 'admin-2' });
+  await assert.rejects(() => handleFinanceRoutes((await self).ctx), error => error.status === 403 && error.code === 'MAKER_CHECKER_REQUIRED');
+  const missing = await run({ row: null });
+  await assert.rejects(() => handleFinanceRoutes(missing.ctx), error => error.status === 404 && error.code === 'REFUND_NOT_FOUND');
+  assert.ok(missing.state.queries[0].params.includes(tenantId));
+  const decided = await run({ row: { ...requested, status: 'APPROVED' } });
+  await assert.rejects(() => handleFinanceRoutes(decided.ctx), error => error.status === 409 && error.code === 'REFUND_ALREADY_DECIDED');
+  const approved = await run({ row: requested });
+  assert.equal(await handleFinanceRoutes(approved.ctx), true);
+  assert.equal(approved.state.response.status, 'APPROVED');
+  assert.deepEqual(approved.state.audit, [{ action: 'refund.approved', entity: 'refund_request', entityId: refundId }]);
+});
