@@ -96,3 +96,13 @@ test('farmer compliance workspaces expose expiry states and admin review filters
   assert.ok(farmer.includes('This document has expired and is no longer valid for compliance approval.'));
   assert.ok(farmer.includes('Secure file upload is not yet enabled'));
 });
+
+
+test('admin navigation opens connected procurement, traceability and settings workspaces',()=>{
+  assert.match(html,/currentPage==='orders'[\s\S]*?renderAdminProcurement/);
+  assert.match(html,/currentPage==='traceability'[\s\S]*?renderAdminProcurement/);
+  assert.match(html,/currentPage==='settings'[\s\S]*?renderSettings/);
+  assert.ok(html.includes('id=\'settingsPanel\''));
+  assert.ok(html.includes('Credentials are not written to browser storage.'));
+  assert.ok(html.includes('Never use preview figures for operational or financial decisions.'));
+});
