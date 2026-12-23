@@ -117,7 +117,7 @@ test('demo workspaces keep preview actions local and provide real feedback',()=>
   assert.ok(demo.includes('Nothing was sent to Kirani API.'),'local actions must disclose that no API call was made');
 });
 
-test('connected customer and farmer views suppress static demo placeholders',()=>{
+test('connected customer and farmer views suppress static demo placeholders',()=>{\n  assert.ok(html.includes("orders:kiraniToken?'＋ Create cycle':'＋ Create demo order'"));\n  assert.ok(html.includes("kiraniToken&&!canUsePrimary?'Use workspace actions'"));
   assert.ok(html.includes('data-customer-nav="home"'));
   assert.ok(html.includes('data-customer-nav="basket"'));
   assert.ok(html.includes('data-customer-nav="orders"'));
