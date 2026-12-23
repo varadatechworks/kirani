@@ -25,3 +25,10 @@ The browser is not authoritative for prices, roles, tenant IDs or status transit
 ## Demo and incomplete areas
 
 When no access token is connected, the original visual preview data remains visible and is not real operational data. Payments, refunds, delivery, procurement, mill processing, batch genealogy, package QR trace, loyalty, notifications, recall and full order confirmation remain future implementation work. Do not use the preview dataset for operational decisions.
+
+
+## Demo-ready front-end workflows — 2026-12-23
+
+The disconnected preview now has navigable, interactive workspaces for Orders, Catalogue, Farmers & Sourcing, Traceability, Finance & Loyalty, Reports, Support and Settings. Each workspace uses clearly labelled illustrative records and supports local-only preview interactions (for example, adding a sample catalogue item, reviewing a farmer listing, or creating a sample order). The primary dashboard action routes into the selected preview workflow. These interactions are held in page memory and are not sent to the API or persisted.
+
+When a short-lived API token is connected, the application continues to use tenant-scoped API workflows; the disconnected demo panel is hidden. Navigation now also routes the admin Orders and Traceability pages into the procurement/stock workspace and exposes the Settings summary. This is a front-end demo completion increment, not proof of backend/API integration or end-to-end UAT. Payments, inventory mutations, approvals, supplier records and support messages must not be represented as persisted when disconnected.
