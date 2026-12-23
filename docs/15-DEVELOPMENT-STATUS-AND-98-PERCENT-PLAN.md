@@ -293,3 +293,44 @@ Verification: mobile validation, backend CI and CodeQL passed for the payable-re
 - Production startup validation requires both the proxy overwrite policy and valid trusted proxy IPs when proxy trust is enabled.
 - Tests cover forwarded-header spoofing from untrusted peers, valid proxy peers, malformed values, and production configuration.
 - Configure the exact egress IPs of the reverse proxy/load balancer in deployment secrets/environment before enabling proxy trust. CIDR ranges are intentionally not accepted by this allowlist.
+
+## Backend completion audit — 2026-12-24
+
+**Audited branch:** `feat/phase-1-foundation`  
+**Audit basis:** current route/migration/test inventory, documented module gates, CI evidence and explicit external release dependencies.  
+**Backend implementation estimate: 68% (provisional, evidence-informed).** This is an engineering estimate across the backend requirement areas below, not a measured code-coverage percentage and not a production-readiness score. The repository does not yet contain a stable requirement-ID/weight traceability matrix, so this figure must be recalculated after Gate A.
+
+| Backend requirement area | Estimate | Main remaining work |
+|---|---:|---|
+| Core API, PostgreSQL persistence and migrations | 82% | Complete API contract/negative-test matrix; migration rollback and recovery evidence |
+| Identity, sessions and account lifecycle | 60% | Managed IdP, sign-in/invitation, OTP/MFA, recovery, refresh-token rotation/reuse detection |
+| Tenant isolation and authorization | 68% | Complete route/resource/role matrix; systematically close IDOR and least-privilege gaps |
+| Customer, catalogue, basket and order workflows | 76% | Serviceability/pincode policy, exceptional/correction paths, concurrency and end-to-end evidence |
+| Farmer, procurement, PO and receiving/quality | 75% | Farmer verification and restricted payout profile, supplier quote/commitment edge cases, QC correction paths |
+| Inventory, processing, genealogy and traceability | 72% | Deeper concurrent stock tests, rework/correction, token revocation and operational recall evidence |
+| Delivery and proof of delivery | 68% | Failed/re-attempt flows, COD reconciliation, device and operator UAT |
+| Payments, refunds, payables and settlements | 67% | Automated provider refunds, bank payout integration/reversals, reconciliation and live certification |
+| Loyalty, notifications, support and reporting | 70% | Refund clawback, SMS/WhatsApp/provider governance, SLA escalation, reconciled drill-down |
+| Security, privacy and compliance | 58% | Private storage/scanner, retention/deletion, CodeQL alert triage, distributed edge protection and pen test |
+| Deployment and operations | 45% | Production observability/alerts, tested backup restore, RPO/RTO, load/rollback and incident exercises |
+
+The rounded 68% is an equal-area planning estimate across these 11 backend domains. It should not be interpreted as 68% of all product requirements: business policy, external-provider and operations requirements still need owner decisions and verification. No module is marked 100% solely because its primary API route exists.
+
+### Automated quality evidence (latest observed run)
+
+- CI for commit `41f60464e14e332c259b84ed9615b5337e385dbd`: PostgreSQL migrations and dependency audit passed; `npm run check` failed because one integration assertion selected the newest farmer settlement instead of the specific paid settlement. Test summary: 162 passed, 1 failed out of 163.
+- CodeQL for that commit passed: [run 51422567052](https://github.com/varadatechworks/kirani/actions/runs/51422567052).
+- The fixture-order assertion was corrected in commit `f17474cf3d849839e2c3c27d2e3320b847c13315`. CI [run 51422975703](https://github.com/varadatechworks/kirani/actions/runs/51422975703) and CodeQL [run 51422975544](https://github.com/varadatechworks/kirani/actions/runs/51422975544) were queued/in progress when this audit was written. Do not mark this correction green until both finish.
+- The failed run reported aggregate repository coverage of 78.81% lines, 82.21% branches and 81.54% functions. These are **whole-repository** figures (including frontend/mobile and shared code), not backend-only coverage. Several route files remain lightly exercised in the current coverage report; expand direct unit and integration coverage rather than treating the aggregate as sufficient.
+- Previous known-green baseline: CI [run 51422539471](https://github.com/varadatechworks/kirani/actions/runs/51422539471) and CodeQL [run 51422539369](https://github.com/varadatechworks/kirani/actions/runs/51422539369) passed for commit `76ac3bad3b7d801595f8f6822e928b475144ba58`.
+
+### Immediate backend execution order
+
+1. Close the settlement regression and obtain green CI/CodeQL on the latest branch head.
+2. Build a requirement-ID-to-route/migration/test matrix and systematically test tenant/resource/role authorization.
+3. Add API tests for the weakly covered orders, inventory, packing, processing and delivery route modules, including negative and concurrent cases.
+4. Complete identity-provider integration only after provider and MFA policy selection; do not substitute an insecure home-grown OTP flow.
+5. Finish refund/payout reconciliation and private-document storage/scanning/retention integrations.
+6. Complete observability, backup/restore, load, rollback and production UAT gates.
+
+**Release status:** Active development. Backend is not 98% complete and Kirani is not certified production-ready. Live provider certification, formal business UAT, privacy/security review and operational recovery evidence remain independent release gates.
