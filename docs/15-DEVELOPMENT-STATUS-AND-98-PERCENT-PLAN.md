@@ -274,3 +274,13 @@ Verification: mobile validation, backend CI and CodeQL passed for the payable-re
 - Migration `0036_shared_api_rate_limits.sql` creates the bucket table and cleanup index. The limiter exposes bounded pruning for expired buckets.
 - Added unit coverage for fixed-window enforcement, HMAC identifier storage, proxy-chain handling, storage failure and bounded cleanup. Production config now requires `API_RATE_LIMIT_STORE=postgres`.
 - External WAF/DDoS protection and multi-region rate-limit consistency remain infrastructure-level release gates; this database limiter is not a substitute for them.
+
+
+## Finance and notification reliability hardening — 2026-12-24
+
+- Refund reconciliation now treats a retry with the same external bank/provider reference as an idempotent replay; a different reference after completion is rejected.
+- Refund processing locks the order before the payment transaction, matching the customer refund-request lock order and reducing deadlock risk.
+- Refund processing verifies the combined processed-ledger and still-pending refund exposure against captured funds before posting another ledger entry.
+- Refund request creation now locks the eligible payment transaction rows while reserving balances.
+- Notification email delivery now sends a deterministic per-outbox idempotency key to the provider and applies a 15-second request timeout. This reduces duplicate-send risk when a worker loses its database acknowledgement after the provider accepts a message.
+- Provider-side idempotency windows and actual Resend account behaviour still need deployment/UAT verification; delivery cannot be claimed exactly-once across external systems.
