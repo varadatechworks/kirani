@@ -109,7 +109,15 @@ test('admin navigation opens connected procurement, traceability and settings wo
 });
 
 
-test('demo workspaces keep preview actions local and provide real feedback',()=>{\n  const demo=readFileSync(new URL('demo-workspaces.js',publicDir),'utf8');\n  assert.ok(!/\\bfetch\\s*\\(|\\bapiCall\\s*\\(/.test(demo),'disconnected previews must not call live APIs');\n  assert.ok(demo.includes('demo.financeNotes.unshift'),'finance notes must update the local preview');\n  assert.ok(demo.includes('text/csv'),'report preview must provide a downloadable CSV');\n  assert.ok(demo.includes('Nothing was sent to Kirani API.'),'local actions must disclose that no API call was made');\n});\n\ntest('disconnected demo mode provides clickable sample workspaces without API calls',()=>{
+test('demo workspaces keep preview actions local and provide real feedback',()=>{
+  const demo=readFileSync(new URL('demo-workspaces.js',publicDir),'utf8');
+  assert.ok(!/\bfetch\s*\(|\bapiCall\s*\(/.test(demo),'disconnected previews must not call live APIs');
+  assert.ok(demo.includes('demo.financeNotes.unshift'),'finance notes must update the local preview');
+  assert.ok(demo.includes('text/csv'),'report preview must provide a downloadable CSV');
+  assert.ok(demo.includes('Nothing was sent to Kirani API.'),'local actions must disclose that no API call was made');
+});
+
+test('disconnected demo mode provides clickable sample workspaces without API calls',()=>{
   const demo=readFileSync(new URL('demo-workspaces.js',publicDir),'utf8');
   for(const page of ['orders','catalogue','farmers','traceability','finance','reports','support','settings'])assert.ok(demo.includes(page+':{'),'missing preview workspace '+page);
   assert.ok(demo.includes('window.renderKiraniDemoWorkspace=render'));
