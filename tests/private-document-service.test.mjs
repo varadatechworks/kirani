@@ -4,8 +4,8 @@ import { createHash } from 'node:crypto';
 import { createPrivateDocumentUploadService, PrivateDocumentError } from '../src/compliance/private-document-service.mjs';
 
 const pdf = Buffer.from('%PDF-1.7\\nsecure fixture');
-function fixture({ scanStatus = 'CLEAN', failInsert = false, configured = true } = {}) {
-  const state = { calls: [], rows: [] };
+function fixture({ scanStatus = 'CLEAN', failInsert = false, failQuarantineDeleteOnce = false, configured = true } = {}) {
+  const state = { calls: [], rows: [], deletedKeys: [] };
   const pool = configured ? { async query(sql, params) {
     state.calls.push('register');
     if (failInsert) throw new Error('database unavailable');
@@ -15,7 +15,7 @@ function fixture({ scanStatus = 'CLEAN', failInsert = false, configured = true }
   const storage = configured ? {
     async uploadQuarantine(input) { state.calls.push('quarantine'); state.quarantine = input; return { key: input.key }; },
     async promotePrivate(input) { state.calls.push('promote'); state.promoted = input; return { key: input.destinationKey }; },
-    async deleteObject(input) { state.calls.push('delete'); state.deleted = input.key; }
+    async deleteObject(input) { state.calls.push('delete'); state.deletedKeys.push(input.key); if (failQuarantineDeleteOnce && input.key.startsWith('quarantine/')) { failQuarantineDeleteOnce = false; throw new Error('temporary storage cleanup failure'); } state.deleted = input.key; }
   } : null;
   const scanner = configured ? { async scanPrivateObject(input) { state.calls.push('scan'); state.scanInput = input; return { status: scanStatus, key: input.key, sha256: input.sha256 }; } } : null;
   return { state, service: createPrivateDocumentUploadService({ pool, storage, scanner, provider: configured ? 'test-private' : '' }) };
@@ -85,7 +85,7 @@ test('database registration failure deletes the promoted private object', async 
   assert.equal(f.state.deleted.startsWith('private/'), true);
 });
 
-test('document owner context is mandatory', async () => {
+test('quarantine cleanup is retried only when the first deletion failed', async () => {\n  const f = fixture({ failInsert: true, failQuarantineDeleteOnce: true });\n  await assert.rejects(() => f.service.upload(input), /database unavailable/);\n  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('quarantine/')).length, 2);\n  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('private/')).length, 1);\n  assert.equal(f.state.deleted.startsWith('quarantine/'), true);\n});\n\ntest('document owner context is mandatory', async () => {
   const f = fixture();
   await assert.rejects(() => f.service.upload({ ...input, ownerId: '' }), error => error.code === 'DOCUMENT_OWNER_REQUIRED');
   assert.deepEqual(f.state.calls, []);
