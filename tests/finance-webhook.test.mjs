@@ -153,8 +153,8 @@ test('refund approval enforces tenant scope, requester separation and one-way de
     return { ctx, state };
   };
   const requested = { id: refundId, tenant_id: tenantId, requested_by: 'customer-1', status: 'REQUESTED' };
-  const self = run({ row: { ...requested, requested_by: 'admin-2' }, actor: 'admin-2' });
-  await assert.rejects(() => handleFinanceRoutes((await self).ctx), error => error.status === 403 && error.code === 'MAKER_CHECKER_REQUIRED');
+  const self = await run({ row: { ...requested, requested_by: 'admin-2' }, actor: 'admin-2' });
+  await assert.rejects(() => handleFinanceRoutes(self.ctx), error => error.status === 403 && error.code === 'MAKER_CHECKER_REQUIRED');
   const missing = await run({ row: null });
   await assert.rejects(() => handleFinanceRoutes(missing.ctx), error => error.status === 404 && error.code === 'REFUND_NOT_FOUND');
   assert.ok(missing.state.queries[0].params.includes(tenantId));
