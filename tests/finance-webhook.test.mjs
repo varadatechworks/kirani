@@ -18,10 +18,11 @@ const intent = {
 function webhookContext({ payload, path = '/api/v1/webhooks/razorpay', method = 'POST', signatureOverride, eventExists = true, intentRow = intent, orderExists = true } = {}) {
   const raw = Buffer.from(JSON.stringify(payload ?? { event: 'payment.authorized' }));
   const signature = signatureOverride ?? createHmac('sha256', 'kirani-webhook-test-secret').update(raw).digest('hex');
-  const state = { queries: [], response: null };
+  const state = { queries: [], response: null, eventInsertParams: null };
   const client = {
-    async query(sql) {
+    async query(sql, params = []) {
       state.queries.push(sql);
+      if (sql.includes('INSERT INTO payment_gateway_events')) state.eventInsertParams = params;
       if (sql.includes('SELECT * FROM payment_intents WHERE provider=')) return { rows: intentRow ? [intentRow] : [], rowCount: intentRow ? 1 : 0 };
       if (sql.includes('INSERT INTO payment_gateway_events')) return { rows: eventExists ? [{ id: 'event-1' }] : [], rowCount: eventExists ? 1 : 0 };
       if (sql.includes('SELECT * FROM orders WHERE')) return { rows: orderExists ? [{ id: orderId, total_minor: '1000' }] : [], rowCount: orderExists ? 1 : 0 };
@@ -78,6 +79,25 @@ test('Razorpay webhook ignores unsupported event payloads and replays duplicate 
     assert.equal(await handleRazorpayWebhook(duplicate.ctx), true);
     assert.equal(duplicate.state.response.replayed, true);
     assert.equal(duplicate.state.queries.some(sql => sql.includes('SELECT * FROM orders')), false);
+  } finally {
+    if (previous === undefined) delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    else process.env.RAZORPAY_WEBHOOK_SECRET = previous;
+  }
+});
+
+test('Razorpay replay identity is derived from the signed body, not the unsigned event-id header', async () => {
+  const previous = process.env.RAZORPAY_WEBHOOK_SECRET;
+  process.env.RAZORPAY_WEBHOOK_SECRET = 'kirani-webhook-test-secret';
+  const payload = { event: 'payment.failed', payload: { payment: { entity: { id: 'pay-header-1', order_id: 'provider-order-1' } } } };
+  try {
+    const first = webhookContext({ payload });
+    first.ctx.req.headers['x-razorpay-event-id'] = 'evt-original';
+    await handleRazorpayWebhook(first.ctx);
+    const second = webhookContext({ payload });
+    second.ctx.req.headers['x-razorpay-event-id'] = 'evt-tampered';
+    await handleRazorpayWebhook(second.ctx);
+    assert.equal(first.state.eventInsertParams[2], second.state.eventInsertParams[2]);
+    assert.match(first.state.eventInsertParams[2], /^[a-f0-9]{64}$/);
   } finally {
     if (previous === undefined) delete process.env.RAZORPAY_WEBHOOK_SECRET;
     else process.env.RAZORPAY_WEBHOOK_SECRET = previous;
