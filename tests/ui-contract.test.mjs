@@ -31,7 +31,7 @@ test('every browser script referenced by the app exists and parses',()=>{
 });
 
 test('workspace API failures use shared accessible feedback and avoid native dialogs',()=>{
-  for(const name of pageScripts.filter(x=>x!=='ui-feedback.js')){
+  for(const name of pageScripts.filter(x=>x!=='ui-feedback.js'&&x!=='demo-workspaces.js')){
     const source=readFileSync(new URL(name,publicDir),'utf8');
     assert.ok(source.includes('showApiError('),name+' must route API errors to shared feedback');
     assert.ok(!source.includes('prompt(')&&!source.includes('window.prompt(')&&!source.includes('confirm(')&&!source.includes('window.confirm('),name+' must not use native browser dialogs');
@@ -109,7 +109,7 @@ test('admin navigation opens connected procurement, traceability and settings wo
 });
 
 
-test('disconnected demo mode provides clickable sample workspaces without API calls',()=>{
+test('demo workspaces keep preview actions local and provide real feedback',()=>{\n  const demo=readFileSync(new URL('demo-workspaces.js',publicDir),'utf8');\n  assert.ok(!/\\bfetch\\s*\\(|\\bapiCall\\s*\\(/.test(demo),'disconnected previews must not call live APIs');\n  assert.ok(demo.includes('demo.financeNotes.unshift'),'finance notes must update the local preview');\n  assert.ok(demo.includes('text/csv'),'report preview must provide a downloadable CSV');\n  assert.ok(demo.includes('Nothing was sent to Kirani API.'),'local actions must disclose that no API call was made');\n});\n\ntest('disconnected demo mode provides clickable sample workspaces without API calls',()=>{
   const demo=readFileSync(new URL('demo-workspaces.js',publicDir),'utf8');
   for(const page of ['orders','catalogue','farmers','traceability','finance','reports','support','settings'])assert.ok(demo.includes(page+':{'),'missing preview workspace '+page);
   assert.ok(demo.includes('window.renderKiraniDemoWorkspace=render'));
