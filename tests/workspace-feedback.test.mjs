@@ -69,6 +69,16 @@ test('shared API feedback classifies access, validation, throttling, service and
   assert.deepEqual({ ...classify({ message: 'Network connection failed' }) }, { state: 'connection', label: 'Connection issue' });
 });
 
+test('connected admin reports and support workspaces use tenant-scoped API data',()=>{
+  const finance=readFileSync(new URL('finance-workspace.js',publicDir),'utf8');
+  for(const endpoint of ['/admin/reports/operations','/admin/reports/finance','/admin/reports/traceability','/admin/support','/admin/notifications/delivery','/admin/notifications/config']){
+    assert.ok(finance.includes("api('"+endpoint+"')"),'missing live admin endpoint '+endpoint);
+  }
+  assert.ok(finance.includes('renderReports'));
+  assert.ok(finance.includes('renderSupport'));
+  assert.ok(finance.includes('showApiError(err)'));
+});
+
 test('RFQ admin and farmer pages expose creation, comparison, submission and award feedback', () => {
   const admin = readFileSync(new URL('admin-procurement.js', publicDir), 'utf8');
   const farmer = readFileSync(new URL('farmer-workspace.js', publicDir), 'utf8');
