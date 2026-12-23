@@ -128,6 +128,7 @@ test('connected customer and farmer views suppress static demo placeholders',()=
   assert.ok(html.includes("item.onkeydown=event=>"));
   assert.ok(html.includes("$('#customerApp .customer-demo-category-title')?.classList.add('hidden')"));
   assert.ok(html.includes("$('#customerApp .mobile-banner button')?.classList.add('hidden')"));
+  assert.ok(html.includes("$('#customerApp [data-demo]').forEach(el=>el.classList.add('hidden'))"));
   assert.ok(html.includes("$('#farmerApp .farmer-grid, #farmerApp .section-title, #farmerApp .product-list').forEach"));
   assert.ok(html.includes("Namaskara, '+(kiraniUser.displayName||'farmer')"));
 });
