@@ -39,9 +39,10 @@ const maintenanceTimer=setInterval(runMaintenance,maintenanceIntervalMs);mainten
 const port = Number(process.env.PORT ?? 3000);
 const root = resolve(fileURLToPath(new URL('../public/', import.meta.url)));
 const types = { '.html':'text/html; charset=utf-8', '.webmanifest':'application/manifest+json; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.svg':'image/svg+xml' };
+const trustedProxyAddresses=(process.env.TRUSTED_PROXY_IPS??'').split(',').map(x=>x.trim()).filter(Boolean);
 const rateLimit=process.env.API_RATE_LIMIT_STORE==='postgres'
- ?createPostgresRateLimiter({db:pool,limit:Number(process.env.API_RATE_LIMIT_PER_MINUTE??120),windowMs:Number(process.env.API_RATE_WINDOW_MS??60_000),trustProxy:process.env.TRUST_PROXY==='true',keySecret:process.env.RATE_LIMIT_KEY_SECRET??process.env.AUTH_JWT_SECRET})
- :createRateLimiter({limit:Number(process.env.API_RATE_LIMIT_PER_MINUTE??120),windowMs:Number(process.env.API_RATE_WINDOW_MS??60_000),trustProxy:process.env.TRUST_PROXY==='true'});
+ ?createPostgresRateLimiter({db:pool,limit:Number(process.env.API_RATE_LIMIT_PER_MINUTE??120),windowMs:Number(process.env.API_RATE_WINDOW_MS??60_000),trustProxy:process.env.TRUST_PROXY==='true',trustedProxyAddresses,keySecret:process.env.RATE_LIMIT_KEY_SECRET??process.env.AUTH_JWT_SECRET})
+ :createRateLimiter({limit:Number(process.env.API_RATE_LIMIT_PER_MINUTE??120),windowMs:Number(process.env.API_RATE_WINDOW_MS??60_000),trustProxy:process.env.TRUST_PROXY==='true',trustedProxyAddresses});
 const rateLimitCleanupTimer=setInterval(async()=>{
  if(typeof rateLimit.prune!=='function')return;
  try{const removed=await rateLimit.prune();if(removed)process.stdout.write(JSON.stringify({event:'maintenance_completed',task:'api_rate_limit_cleanup',removed})+'\\n');}
