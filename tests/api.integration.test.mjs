@@ -468,8 +468,11 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   assert.equal(sameMaker.status,403);assert.equal(sameMaker.error.code,'MAKER_CHECKER_REQUIRED');
   const approvedSettlement=await call('admin2','/admin/farmer-settlements/'+settlement.data.id+'/approve',{method:'POST',body:JSON.stringify({})});
   assert.equal(approvedSettlement.status,200);assert.equal(approvedSettlement.data.status,'APPROVED');
-  const paidSettlement=await call('admin','/admin/farmer-settlements/'+settlement.data.id+'/record-paid',{method:'POST',body:JSON.stringify({bankReference:'UTR-CI-'+randomUUID(),reason:'Bank transfer confirmed'})});
-  assert.equal(paidSettlement.status,200);assert.equal(paidSettlement.data.status,'PAID');
+  const settlementBankReference='UTR-CI-'+randomUUID();
+  const paidSettlement=await call('admin','/admin/farmer-settlements/'+settlement.data.id+'/record-paid',{method:'POST',body:JSON.stringify({bankReference:settlementBankReference,reason:'Bank transfer confirmed'})});
+  assert.equal(paidSettlement.status,200);assert.equal(paidSettlement.data.status,'PAID');assert.equal(paidSettlement.data.replayed,false);
+  const paidSettlementReplay=await call('admin','/admin/farmer-settlements/'+settlement.data.id+'/record-paid',{method:'POST',body:JSON.stringify({bankReference:settlementBankReference,reason:'Retry after lost HTTP response'})});assert.equal(paidSettlementReplay.status,200);assert.equal(paidSettlementReplay.data.replayed,true);
+  const paidSettlementDifferentReference=await call('admin','/admin/farmer-settlements/'+settlement.data.id+'/record-paid',{method:'POST',body:JSON.stringify({bankReference:'UTR-DIFFERENT-'+randomUUID(),reason:'Conflicting retry'})});assert.equal(paidSettlementDifferentReference.status,409);assert.equal(paidSettlementDifferentReference.error.code,'SETTLEMENT_ALREADY_PAID');
   const farmerSettlements=await call('farmer','/farmers/me/settlements');
   assert.equal(farmerSettlements.status,200);assert.equal(farmerSettlements.data[0].status,'PAID');
   const farmerPaidSettlement=farmerSettlements.data[0];
