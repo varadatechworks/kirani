@@ -191,6 +191,7 @@ test('refund reconciliation is idempotent for the same external reference and re
   const refundId = '66666666-6666-4666-8666-666666666666';
   const run = async externalReference => {
     const queries = [];
+    let response;
     const ctx = {
       req: { headers: {} }, res: {}, cid: 'refund-replay-test',
       path: '/api/v1/admin/refunds/' + refundId + '/record-processed', method: 'POST',
@@ -202,11 +203,12 @@ test('refund reconciliation is idempotent for the same external reference and re
         if (sql.includes('SELECT payment_status FROM orders')) return { rows: [{ payment_status: 'PARTIALLY_REFUNDED' }], rowCount: 1 };
         throw new Error('Unexpected replay query: ' + sql);
       } }),
-      send: (_res, payload) => payload,
+      send: (_res, payload) => { response = payload; return payload; },
       fail: (status, code, message) => { throw Object.assign(new Error(message), { status, code }); },
       requireRole: () => {}
     };
-    return { result: await handleFinanceRoutes(ctx), queries };
+    await handleFinanceRoutes(ctx);
+    return { result: response, queries };
   };
   const replay = await run('bank-ref-123');
   assert.equal(replay.result.replayed, true);
