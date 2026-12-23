@@ -1,3 +1,4 @@
+import {isIP} from 'node:net';
 export function productionSecurityConfigErrors(env = process.env) {
   if (env.NODE_ENV !== 'production') return [];
   const errors = [];
@@ -32,6 +33,10 @@ export function productionSecurityConfigErrors(env = process.env) {
     } catch { errors.push('PUBLIC_APP_URL must be a valid HTTPS URL.'); }
   }
   if (env.TRUST_PROXY === 'true' && env.TRUST_PROXY_HEADER_POLICY !== 'overwrite') errors.push('A trusted proxy must overwrite inbound X-Forwarded-* headers; set TRUST_PROXY_HEADER_POLICY=overwrite only after configuring the proxy.');
+  if (env.TRUST_PROXY === 'true') {
+    const proxies = typeof env.TRUSTED_PROXY_IPS === 'string' ? env.TRUSTED_PROXY_IPS.split(',').map(x => x.trim()).filter(Boolean) : [];
+    if (!proxies.length || proxies.some(address => !isIP(address))) errors.push('TRUSTED_PROXY_IPS must list the exact trusted proxy IP addresses when TRUST_PROXY=true.');
+  }
   const port = Number(env.PORT ?? 3000);
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535) errors.push('PORT must be an integer between 1 and 65535.');
   const maintenanceInterval = Number(env.KIRANI_MAINTENANCE_INTERVAL_MS ?? 60000);
