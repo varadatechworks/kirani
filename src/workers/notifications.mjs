@@ -10,7 +10,7 @@ export async function runNotificationEmailSweep(pool,{apiKey=process.env.RESEND_
   let sent=0,failed=0;
   for(const job of claimed.rows){
    try{
-    const response=await fetchImpl('https://api.resend.com/emails',{method:'POST',headers:{authorization:'Bearer '+apiKey,'content-type':'application/json'},body:JSON.stringify({from,to:[job.recipient_email],subject:job.subject,text:job.body_text})});
+    const response=await fetchImpl('https://api.resend.com/emails',{method:'POST',headers:{authorization:'Bearer '+apiKey,'content-type':'application/json'},body:JSON.stringify({from,to:[job.recipient_email],subject:job.subject,text:job.body_text}),headers:{authorization:'Bearer '+apiKey,'content-type':'application/json','Idempotency-Key':'kirani-notification-'+job.id},signal:AbortSignal.timeout(15000)});
     let data={};try{data=await response.json()}catch{}
     if(!response.ok||typeof data.id!=='string')throw new Error('EMAIL_PROVIDER_HTTP_'+response.status);
     await client.query("UPDATE notification_email_outbox SET status='SENT',provider_message_id=$1,last_error=NULL,locked_at=NULL,sent_at=now() WHERE id=$2 AND status='SENDING'",[data.id,job.id]);sent++;
