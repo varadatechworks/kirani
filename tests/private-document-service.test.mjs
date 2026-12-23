@@ -78,14 +78,29 @@ test('invalid file names, mismatched signatures and oversized documents are reje
   }
 });
 
-test('partial private promotion failure removes both destination and quarantine objects', async () => {\n  const f = fixture({ failPromoteAfterWrite: true });\n  await assert.rejects(() => f.service.upload(input), /promotion acknowledgement lost/);\n  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('private/')).length, 1);\n  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('quarantine/')).length, 1);\n});\n\ntest('database registration failure deletes the promoted private object', async () => {
+test('partial private promotion failure removes both destination and quarantine objects', async () => {
+  const f = fixture({ failPromoteAfterWrite: true });
+  await assert.rejects(() => f.service.upload(input), /promotion acknowledgement lost/);
+  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('private/')).length, 1);
+  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('quarantine/')).length, 1);
+});
+
+test('database registration failure deletes the promoted private object', async () => {
   const f = fixture({ failInsert: true });
   await assert.rejects(() => f.service.upload(input), /database unavailable/);
   assert.deepEqual(f.state.calls, ['quarantine', 'scan', 'promote', 'delete', 'register', 'delete']);
   assert.equal(f.state.deleted.startsWith('private/'), true);
 });
 
-test('quarantine cleanup is retried only when the first deletion failed', async () => {\n  const f = fixture({ failInsert: true, failQuarantineDeleteOnce: true });\n  await assert.rejects(() => f.service.upload(input), /database unavailable/);\n  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('quarantine/')).length, 2);\n  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('private/')).length, 1);\n  assert.equal(f.state.deleted.startsWith('quarantine/'), true);\n});\n\ntest('document owner context is mandatory', async () => {
+test('quarantine cleanup is retried only when the first deletion failed', async () => {
+  const f = fixture({ failInsert: true, failQuarantineDeleteOnce: true });
+  await assert.rejects(() => f.service.upload(input), /database unavailable/);
+  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('quarantine/')).length, 2);
+  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('private/')).length, 1);
+  assert.equal(f.state.deleted.startsWith('quarantine/'), true);
+});
+
+test('document owner context is mandatory', async () => {
   const f = fixture();
   await assert.rejects(() => f.service.upload({ ...input, ownerId: '' }), error => error.code === 'DOCUMENT_OWNER_REQUIRED');
   assert.deepEqual(f.state.calls, []);
