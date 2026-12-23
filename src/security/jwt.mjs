@@ -5,12 +5,23 @@ export function verifyAccessToken(token,{secret,secrets,issuer,audience,now=Math
   if(typeof token!=='string'||token.length>8192||verificationSecrets.length<1||verificationSecrets.length>2||
      verificationSecrets.some(key=>typeof key!=='string'||Buffer.byteLength(key)<32))throw new Error('Invalid authentication configuration');
   const parts=token.split('.');
-  if(parts.length!==3)throw new Error('Invalid token');
+  if(parts.length!==3||parts.some(part=>!part||!/^[A-Za-z0-9_-]+$/.test(part)))throw new Error('Invalid token');
+  // Buffer's base64url decoder is intentionally permissive. Require canonical
+  // unpadded base64url so malformed encodings cannot have ambiguous parses.
+  const decodeSegment=part=>{
+    const decoded=Buffer.from(part,'base64url');
+    if(decoded.toString('base64url')!==part)throw new Error('Invalid token encoding');
+    return decoded;
+  };
   let header,claims;
-  try{header=JSON.parse(Buffer.from(parts[0],'base64url'));claims=JSON.parse(Buffer.from(parts[1],'base64url'))}
-  catch{throw new Error('Invalid token')}
-  if(!header||header.alg!=='HS256'||header.typ!=='JWT'||!claims||typeof claims!=='object')throw new Error('Unsupported token');
-  const supplied=Buffer.from(parts[2],'base64url');
+  try{
+    header=JSON.parse(decodeSegment(parts[0]).toString('utf8'));
+    claims=JSON.parse(decodeSegment(parts[1]).toString('utf8'));
+  }catch{throw new Error('Invalid token')}
+  if(!header||typeof header!=='object'||Array.isArray(header)||header.alg!=='HS256'||header.typ!=='JWT'||
+     !claims||typeof claims!=='object'||Array.isArray(claims))throw new Error('Unsupported token');
+  const supplied=decodeSegment(parts[2]);
+  if(supplied.length!==32)throw new Error('Invalid token signature');
   // Evaluate every configured key to support a bounded rotation overlap without
   // revealing which key matched through an early-return timing difference.
   let signatureValid=false;
