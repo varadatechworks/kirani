@@ -119,9 +119,9 @@ test('demo workspaces keep preview actions local and provide real feedback',()=>
 
 test('disconnected demo mode provides clickable sample workspaces without API calls',()=>{
   const demo=readFileSync(new URL('demo-workspaces.js',publicDir),'utf8');
-  for(const page of ['orders','catalogue','farmers','traceability','finance','reports','support','settings'])assert.ok(demo.includes(page+':{'),'missing preview workspace '+page);
+  for(const page of ['orders','catalogue','farmers','traceability','finance','reports','support','settings','processing','packing','delivery'])assert.ok(demo.includes(page+':{'),'missing preview workspace '+page);
   assert.ok(demo.includes('window.renderKiraniDemoWorkspace=render'));
   assert.ok(demo.includes('Nothing was sent to Kirani API.'));
   assert.ok(html.includes('src="/demo-workspaces.js"'));
-  assert.ok(html.includes('else if(window.renderKiraniDemoWorkspace)'));
+  assert.ok(html.includes('else if(window.renderKiraniDemoWorkspace)'));\n  for(const page of ['processing','packing','delivery'])assert.ok(html.includes('data-page=\\\"'+page+'\\\"'),'missing operational navigation item '+page);
 });
