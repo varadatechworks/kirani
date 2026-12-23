@@ -96,8 +96,8 @@ test('Razorpay replay identity is derived from the signed body, not the unsigned
     const second = webhookContext({ payload });
     second.ctx.req.headers['x-razorpay-event-id'] = 'evt-tampered';
     await handleRazorpayWebhook(second.ctx);
-    assert.equal(first.state.eventInsertParams[2], second.state.eventInsertParams[2]);
-    assert.match(first.state.eventInsertParams[2], /^[a-f0-9]{64}$/);
+    assert.equal(first.state.eventInsertParams[1], second.state.eventInsertParams[1]);
+    assert.match(first.state.eventInsertParams[1], /^[a-f0-9]{64}$/);
   } finally {
     if (previous === undefined) delete process.env.RAZORPAY_WEBHOOK_SECRET;
     else process.env.RAZORPAY_WEBHOOK_SECRET = previous;
