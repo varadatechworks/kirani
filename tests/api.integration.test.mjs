@@ -476,8 +476,10 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const paidSettlementReplay=await call('admin','/admin/farmer-settlements/'+settlement.data.id+'/record-paid',{method:'POST',body:JSON.stringify({bankReference:settlementBankReference,reason:'Retry after lost HTTP response'})});assert.equal(paidSettlementReplay.status,200);assert.equal(paidSettlementReplay.data.replayed,true);
   const paidSettlementDifferentReference=await call('admin','/admin/farmer-settlements/'+settlement.data.id+'/record-paid',{method:'POST',body:JSON.stringify({bankReference:'UTR-DIFFERENT-'+randomUUID(),reason:'Conflicting retry'})});assert.equal(paidSettlementDifferentReference.status,409);assert.equal(paidSettlementDifferentReference.error.code,'SETTLEMENT_ALREADY_PAID');
   const farmerSettlements=await call('farmer','/farmers/me/settlements');
-  assert.equal(farmerSettlements.status,200);assert.equal(farmerSettlements.data[0].status,'PAID');
-  const farmerPaidSettlement=farmerSettlements.data[0];
+  assert.equal(farmerSettlements.status,200);
+  const farmerPaidSettlement=farmerSettlements.data.find(x=>x.bankReference===settlementBankReference);
+  assert.ok(farmerPaidSettlement,'farmer settlement history must include the paid settlement by its bank reference');
+  assert.equal(farmerPaidSettlement.status,'PAID');
   assert.equal(typeof farmerPaidSettlement.settlementNumber,'string');
   assert.equal(typeof farmerPaidSettlement.grossMinor,'string');
   assert.equal(typeof farmerPaidSettlement.deductionMinor,'string');
