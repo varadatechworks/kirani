@@ -284,3 +284,12 @@ Verification: mobile validation, backend CI and CodeQL passed for the payable-re
 - Refund request creation now locks the eligible payment transaction rows while reserving balances.
 - Notification email delivery now sends a deterministic per-outbox idempotency key to the provider and applies a 15-second request timeout. This reduces duplicate-send risk when a worker loses its database acknowledgement after the provider accepts a message.
 - Provider-side idempotency windows and actual Resend account behaviour still need deployment/UAT verification; delivery cannot be claimed exactly-once across external systems.
+
+
+## Reverse-proxy trust boundary — 2026-12-24
+
+- Forwarded client IP headers are now accepted only when the TCP peer matches an explicitly configured `TRUSTED_PROXY_IPS` exact-IP allowlist.
+- The in-memory and PostgreSQL-backed rate limiters share this rule; enabling `TRUST_PROXY=true` without an allowlist is not sufficient to trust caller-supplied headers.
+- Production startup validation requires both the proxy overwrite policy and valid trusted proxy IPs when proxy trust is enabled.
+- Tests cover forwarded-header spoofing from untrusted peers, valid proxy peers, malformed values, and production configuration.
+- Configure the exact egress IPs of the reverse proxy/load balancer in deployment secrets/environment before enabling proxy trust. CIDR ranges are intentionally not accepted by this allowlist.
