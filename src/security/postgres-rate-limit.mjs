@@ -6,13 +6,14 @@ import {isIP} from 'node:net';
  * so limits are consistent across application replicas. The caller must fail
  * closed if the database is unavailable; do not silently fall back to memory.
  */
-export function createPostgresRateLimiter({db,limit=120,windowMs=60_000,trustProxy=false,keySecret}={}){
+export function createPostgresRateLimiter({db,limit=120,windowMs=60_000,trustProxy=false,trustedProxyAddresses=[],keySecret}={}){
  if(!db||typeof db.query!=='function')throw new TypeError('A PostgreSQL query client is required');
  if(typeof keySecret!=='string'||Buffer.byteLength(keySecret)<32)throw new TypeError('A rate-limit key secret of at least 32 bytes is required');
- if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(windowMs)||windowMs<1000||typeof trustProxy!=='boolean')throw new TypeError('Invalid PostgreSQL rate limiter configuration');
+ if(!Number.isSafeInteger(limit)||limit<1||!Number.isSafeInteger(windowMs)||windowMs<1000||typeof trustProxy!=='boolean'||!Array.isArray(trustedProxyAddresses)||trustedProxyAddresses.some(x=>typeof x!=='string'||!isIP(x)))throw new TypeError('Invalid PostgreSQL rate limiter configuration');
+ const trustedProxies=new Set(trustedProxyAddresses);
  const clientAddress=req=>{
   const remote=typeof req?.socket?.remoteAddress==='string'&&req.socket.remoteAddress.trim()?req.socket.remoteAddress.trim():'unknown';
-  if(!trustProxy)return remote;
+  if(!trustProxy||!trustedProxies.has(remote))return remote;
   const forwarded=req?.headers?.['x-forwarded-for'];
   if(typeof forwarded!=='string')return remote;
   const value=forwarded.trim();
