@@ -59,3 +59,13 @@
 - [ ] Do not present preview data as live operational, inventory, supplier or financial data.
 
 **Current evidence note:** disconnected preview interactions are implemented and covered by UI contract assertions. Manual browser/device UAT has not been recorded in this document. A CI failure in the private-document cleanup test is outside this front-end-only scope; resolve it when backend work resumes. 
+
+
+## Accessibility and responsive interaction regression
+
+- [ ] Navigate the admin sidebar with Tab, Shift+Tab, Enter and Space; confirm focus is visible and the active workspace exposes `aria-current="page"`.
+- [ ] Navigate the customer bottom bar with Tab, Enter and Space; confirm the current destination is announced and focus remains visible.
+- [ ] Use a screen reader on the connected customer catalogue; confirm each add-to-basket control announces the product name and updated quantity.
+- [ ] Confirm empty catalogue and workspace search states are announced as status messages.
+- [ ] Enable the operating-system reduced-motion preference; confirm customer navigation does not force smooth scrolling and interface transitions are minimized.
+- [ ] At narrow mobile widths, confirm customer navigation, product controls, tables and forms remain usable without horizontal page overflow.
