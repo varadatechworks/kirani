@@ -886,10 +886,13 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const crossTenantRefundDecision=await call('otherAdmin','/admin/refunds/'+refundRequest.data.id+'/decision',{method:'POST',body:JSON.stringify({decision:'APPROVE',reason:'Cross-tenant refund decision must be denied'})});assert.equal(crossTenantRefundDecision.status,404);assert.equal(crossTenantRefundDecision.error.code,'REFUND_NOT_FOUND');
   const refundDecision=await call('admin','/admin/refunds/'+refundRequest.data.id+'/decision',{method:'POST',body:JSON.stringify({decision:'APPROVE',reason:'Refund evidence verified'})});
   assert.equal(refundDecision.status,200);assert.equal(refundDecision.data.status,'APPROVED');
-  const refundProcessed=await call('admin','/admin/refunds/'+refundRequest.data.id+'/record-processed',{method:'POST',body:JSON.stringify({externalReference:'REFUND-CI-'+randomUUID(),reason:'Refund externally completed and reconciled'})});
+  const refundProcessedRequestReference='REFUND-CI-'+randomUUID();
+  const refundProcessed=await call('admin','/admin/refunds/'+refundRequest.data.id+'/record-processed',{method:'POST',body:JSON.stringify({externalReference:refundProcessedRequestReference,reason:'Refund externally completed and reconciled'})});
   assert.equal(refundProcessed.status,200);assert.equal(refundProcessed.data.status,'PROCESSED');assert.equal(refundProcessed.data.paymentStatus,'PARTIALLY_REFUNDED');
   const duplicateRefundProcess=await call('admin','/admin/refunds/'+refundRequest.data.id+'/record-processed',{method:'POST',body:JSON.stringify({externalReference:'REFUND-DUP-'+randomUUID(),reason:'Duplicate processing must be rejected'})});
-  assert.equal(duplicateRefundProcess.status,409);assert.equal(duplicateRefundProcess.error.code,'REFUND_NOT_APPROVED');
+  assert.equal(duplicateRefundProcess.status,409);assert.equal(duplicateRefundProcess.error.code,'REFUND_ALREADY_PROCESSED');
+  const refundProcessReplay=await call('admin','/admin/refunds/'+refundRequest.data.id+'/record-processed',{method:'POST',body:JSON.stringify({externalReference:refundProcessedRequestReference,reason:'Retry after response loss should be idempotent'})});
+  assert.equal(refundProcessReplay.status,200);assert.equal(refundProcessReplay.data.replayed,true);
   const remainingRefundBalance=await pool.query("SELECT (COALESCE((SELECT sum(amount_minor) FROM payment_ledger WHERE tenant_id=$1 AND order_id=$2 AND entry_type='CAPTURE'),0)-COALESCE((SELECT sum(amount_minor) FROM payment_ledger WHERE tenant_id=$1 AND order_id=$2 AND entry_type='REFUND'),0))::text AS n",[tenant,secondOrder.data.id]);
   const excessiveRefundRequest=await call('customer','/customers/me/refund-requests',{method:'POST',body:JSON.stringify({orderId:secondOrder.data.id,amountMinor:(BigInt(remainingRefundBalance.rows[0].n)+1n).toString(),reason:'Attempt to refund more than remaining captured balance'})});
   assert.equal(excessiveRefundRequest.status,409);assert.equal(excessiveRefundRequest.error.code,'REFUND_EXCEEDS_CAPTURED');
