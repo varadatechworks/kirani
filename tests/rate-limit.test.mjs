@@ -49,15 +49,17 @@ test('rate limiter removes expired buckets before enforcing its key cap',()=>{
 });
 
 test('trusted proxy accepts only a single valid forwarded IP address',()=>{
- const limiter=createRateLimiter({limit:1,windowMs:5000,trustProxy:true});
+ const limiter=createRateLimiter({limit:1,windowMs:5000,trustProxy:true,trustedProxyAddresses:['10.0.0.2']});
  const request=(forwarded,remote='10.0.0.2')=>({headers:{'x-forwarded-for':forwarded},socket:{remoteAddress:remote}});
  assert.equal(limiter.consume(request('203.0.113.8'),1000).allowed,true);
- // A different remote proxy address with the same forwarded client is rate limited.
- assert.equal(limiter.consume(request('203.0.113.8','10.0.0.3'),1001).allowed,false);
+ // An untrusted remote cannot spoof the forwarded client address.
+ assert.equal(limiter.consume(request('203.0.113.8','10.0.0.3'),1001).allowed,true);
+ // The configured proxy's same forwarded client remains rate limited.
+ assert.equal(limiter.consume(request('203.0.113.8','10.0.0.2'),1002).allowed,false);
  // Chains, hostnames and malformed addresses fall back to the socket peer.
- assert.equal(limiter.consume(request('198.51.100.9, 10.0.0.1','10.0.0.4'),1002).allowed,true);
- assert.equal(limiter.consume(request('attacker.example','10.0.0.4'),1003).allowed,false);
- assert.equal(limiter.consume(request(' 203.0.113.8 '),1004).allowed,false);
+ assert.equal(limiter.consume(request('198.51.100.9, 10.0.0.1','10.0.0.4'),1003).allowed,true);
+ assert.equal(limiter.consume(request('attacker.example','10.0.0.4'),1004).allowed,false);
+ assert.equal(limiter.consume(request(' 203.0.113.8 '),1005).allowed,true);
 });
 test('rate limiter rejects non-finite clock input and invalid proxy option',()=>{
  const limiter=createRateLimiter();
