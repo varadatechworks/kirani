@@ -97,6 +97,29 @@ async function route(req,res,cid){
   const publicDb=requireDb();if(await handlePublicTrace({req,res,cid,path,method,db:publicDb,send,fail}))return;if(await handleRazorpayWebhook({req,res,cid,path,method,db:publicDb,transaction,send,fail,rawBody}))return;
   const auth=await authenticate(req);const db=requireDb();
 
+  if(method==='GET'&&path==='/api/v1/session/sessions'){
+    const result=await db.query(`SELECT id,created_at,expires_at,revoked_at,(id=$3) AS current
+      FROM user_sessions WHERE tenant_id=$1 AND user_id=$2
+      ORDER BY created_at DESC,id DESC LIMIT 50`,[auth.tenantId,auth.userId,auth.sessionId]);
+    return send(res,result.rows.map(row=>({id:row.id,createdAt:row.created_at,expiresAt:row.expires_at,revokedAt:row.revoked_at,current:row.current,active:!row.revoked_at&&new Date(row.expires_at).getTime()>Date.now()})),cid);
+  }
+  const revokeOneSession=path.match(/^\\/api\\/v1\\/session\\/sessions\\/([0-9a-f-]{36})\\/revoke$/i);
+  if(method==='POST'&&revokeOneSession){
+    const targetId=revokeOneSession[1];
+    if(!uuid.test(targetId))fail(422,'SESSION_ID_INVALID','Session identifier is invalid.');
+    if(targetId===auth.sessionId)fail(409,'SESSION_CURRENT','Use sign out to revoke the current session.');
+    const revoked=await transaction(async c=>{
+      const result=await c.query('UPDATE user_sessions SET revoked_at=now() WHERE id=$1 AND tenant_id=$2 AND user_id=$3 AND revoked_at IS NULL AND expires_at>now() RETURNING id',[targetId,auth.tenantId,auth.userId]);
+      if(!result.rowCount){
+        const existing=await c.query('SELECT id,revoked_at,expires_at FROM user_sessions WHERE id=$1 AND tenant_id=$2 AND user_id=$3',[targetId,auth.tenantId,auth.userId]);
+        if(!existing.rowCount)fail(404,'SESSION_NOT_FOUND','Session was not found.');
+        fail(409,'SESSION_NOT_ACTIVE','Session is already revoked or expired.');
+      }
+      await audit(c,auth,cid,'session.other_session_revoked','user_session',targetId);
+      return result.rows[0];
+    });
+    return send(res,{revoked:true,sessionId:revoked.id},cid);
+  }
   if(method==='GET'&&path==='/api/v1/session/me')return send(res,{id:auth.userId,tenantId:auth.tenantId,displayName:auth.displayName,email:auth.email,phone:auth.phone,locale:auth.locale,roles:auth.roles},cid);
   if(method==='POST'&&path==='/api/v1/session/revoke'){
     const revoked=await transaction(async c=>{
