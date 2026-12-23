@@ -40,7 +40,7 @@ const port = Number(process.env.PORT ?? 3000);
 const root = resolve(fileURLToPath(new URL('../public/', import.meta.url)));
 const types = { '.html':'text/html; charset=utf-8', '.webmanifest':'application/manifest+json; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.svg':'image/svg+xml' };
 const rateLimit=process.env.API_RATE_LIMIT_STORE==='postgres'
- ?createPostgresRateLimiter({db:pool,limit:Number(process.env.API_RATE_LIMIT_PER_MINUTE??120),windowMs:Number(process.env.API_RATE_WINDOW_MS??60_000),trustProxy:process.env.TRUST_PROXY==='true'})
+ ?createPostgresRateLimiter({db:pool,limit:Number(process.env.API_RATE_LIMIT_PER_MINUTE??120),windowMs:Number(process.env.API_RATE_WINDOW_MS??60_000),trustProxy:process.env.TRUST_PROXY==='true',keySecret:process.env.RATE_LIMIT_KEY_SECRET??process.env.AUTH_JWT_SECRET})
  :createRateLimiter({limit:Number(process.env.API_RATE_LIMIT_PER_MINUTE??120),windowMs:Number(process.env.API_RATE_WINDOW_MS??60_000),trustProxy:process.env.TRUST_PROXY==='true'});
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 class HttpError extends Error { constructor(status,code,message){super(message);this.status=status;this.code=code;} }
