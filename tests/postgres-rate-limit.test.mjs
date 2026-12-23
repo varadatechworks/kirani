@@ -20,10 +20,12 @@ test('PostgreSQL rate limiter enforces a shared fixed window and hashes client i
 test('PostgreSQL rate limiter respects trusted proxy overwrite contract and ignores chains',async()=>{
  const keys=[];
  const db={async query(sql,params){keys.push(params[0]);return {rowCount:1,rows:[{request_count:1,reset_at:Date.now()+5000}]};}};
- const limiter=createPostgresRateLimiter({db,limit:5,windowMs:5000,keySecret:secret,trustProxy:true});
+ const limiter=createPostgresRateLimiter({db,limit:5,windowMs:5000,keySecret:secret,trustProxy:true,trustedProxyAddresses:['10.0.0.1']});
  await limiter.consume({headers:{'x-forwarded-for':'198.51.100.2'},socket:{remoteAddress:'10.0.0.1'}});
  await limiter.consume({headers:{'x-forwarded-for':'198.51.100.2, 10.0.0.1'},socket:{remoteAddress:'10.0.0.1'}});
+ await limiter.consume({headers:{'x-forwarded-for':'198.51.100.2'},socket:{remoteAddress:'10.0.0.2'}});
  assert.notEqual(keys[0],keys[1]);
+ assert.notEqual(keys[0],keys[2]);
 });
 test('PostgreSQL rate limiter fails closed on storage errors and validates configuration',async()=>{
  assert.throws(()=>createPostgresRateLimiter({db:{query(){}},keySecret:'short'}));
