@@ -12,6 +12,7 @@ const validProduction = {
   DATABASE_SSL: 'true',
   DATABASE_SSL_REJECT_UNAUTHORIZED: 'true',
   PUBLIC_APP_URL: 'https://kirani.in',
+  API_RATE_LIMIT_STORE: 'postgres',
   API_RATE_LIMIT_PER_MINUTE: '120',
   API_RATE_WINDOW_MS: '60000'
 };
@@ -78,6 +79,12 @@ test('production config validates an optional previous JWT key used only for rot
   assert.ok(productionSecurityConfigErrors({...validProduction,AUTH_JWT_SECRET_PREVIOUS:'short'}).some(x=>x.includes('AUTH_JWT_SECRET_PREVIOUS')));
   assert.ok(productionSecurityConfigErrors({...validProduction,AUTH_JWT_SECRET_PREVIOUS:validProduction.AUTH_JWT_SECRET}).some(x=>x.includes('must differ')));
   assert.deepEqual(productionSecurityConfigErrors({...validProduction,AUTH_JWT_SECRET_PREVIOUS:''}),[]);
+});
+
+test('production config requires a shared PostgreSQL rate-limit store',()=>{
+ const errors=productionSecurityConfigErrors({...validProduction,API_RATE_LIMIT_STORE:'memory'});
+ assert.ok(errors.some(x=>x.includes('API_RATE_LIMIT_STORE=postgres')));
+ assert.deepEqual(productionSecurityConfigErrors({...validProduction,API_RATE_LIMIT_STORE:'postgres'}),[]);
 });
 
 test('production config bounds database statement and idle transaction timeouts',()=>{
