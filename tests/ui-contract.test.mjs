@@ -140,7 +140,7 @@ test('connected customer and farmer views suppress static demo placeholders',()=
   assert.ok(html.includes("Namaskara, '+(kiraniUser.displayName||'farmer')"));
 });
 
-test('connected operator roles are routed only to their authorized workspace navigation',()=>{
+test('primary and customer navigation expose current-page semantics and reduced-motion support',()=>{\n  assert.ok(html.includes("b.setAttribute('aria-current','page')"));\n  assert.ok(html.includes("item.setAttribute('aria-current','page')"));\n  assert.ok(html.includes("x.removeAttribute('aria-current')"));\n  assert.ok(html.includes("prefers-reduced-motion: reduce"));\n  assert.ok(html.includes('.nav button:focus-visible'));\n});\n\ntest('connected operator roles are routed only to their authorized workspace navigation',()=>{
   assert.ok(html.includes("function applyRoleNavigation()"));
   assert.ok(html.includes("$$('[data-page]').forEach(button=>{button.hidden="));
   assert.ok(html.includes("$$('[data-page]').forEach(b=>b.classList.toggle('active'"));
