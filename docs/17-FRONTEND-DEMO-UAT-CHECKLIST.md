@@ -17,7 +17,7 @@
 - [ ] Finance: add a reconciliation note; confirm it appears in the local work queue.
 - [ ] Reports: generate the preview CSV; verify it contains illustrative data only.
 - [ ] Support: create a ticket with a message; confirm it appears in the inbox.
-- [ ] Settings: confirm session, role, payments, and document-storage limitations are clearly described.
+- [ ] Processing: record a QC result and confirm it appears in the preview queue.\n- [ ] Packing: complete a pack run and confirm the local status update.\n- [ ] Delivery: update a delivery status and confirm the local route row.\n- [ ] Settings: confirm session, role, payments, and document-storage limitations are clearly described.
 - [ ] Refresh a preview and confirm the feedback explains that no server request was made.
 
 ## Connected role workspaces (requires authorized test credentials)
