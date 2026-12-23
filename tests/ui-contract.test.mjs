@@ -140,7 +140,22 @@ test('connected customer and farmer views suppress static demo placeholders',()=
   assert.ok(html.includes("Namaskara, '+(kiraniUser.displayName||'farmer')"));
 });
 
-test('customer catalogue controls have accessible names and live empty states',()=>{\n  assert.ok(html.includes('role="navigation" aria-label="Customer navigation"'));\n  assert.ok(html.includes('aria-label="Add \'+escapeHtml(p.name)+\' to basket"'));\n  assert.ok(html.includes('No products available yet.</p>'));\n  assert.ok(html.includes("b.setAttribute('aria-label','Quantity for '"));\n});\n\ntest('primary and customer navigation expose current-page semantics and reduced-motion support',()=>{\n  assert.ok(html.includes("b.setAttribute('aria-current','page')"));\n  assert.ok(html.includes("item.setAttribute('aria-current','page')"));\n  assert.ok(html.includes("x.removeAttribute('aria-current')"));\n  assert.ok(html.includes("prefers-reduced-motion: reduce"));\n  assert.ok(html.includes('.nav button:focus-visible'));\n});\n\ntest('connected operator roles are routed only to their authorized workspace navigation',()=>{
+test('customer catalogue controls have accessible names and live empty states',()=>{
+  assert.ok(html.includes('role="navigation" aria-label="Customer navigation"'));
+  assert.ok(html.includes('aria-label="Add '+escapeHtml(p.name)+' to basket"'));
+  assert.ok(html.includes('No products available yet.</p>'));
+  assert.ok(html.includes("b.setAttribute('aria-label','Quantity for '"));
+});
+
+test('primary and customer navigation expose current-page semantics and reduced-motion support',()=>{
+  assert.ok(html.includes("b.setAttribute('aria-current','page')"));
+  assert.ok(html.includes("item.setAttribute('aria-current','page')"));
+  assert.ok(html.includes("x.removeAttribute('aria-current')"));
+  assert.ok(html.includes("prefers-reduced-motion: reduce"));
+  assert.ok(html.includes('.nav button:focus-visible'));
+});
+
+test('connected operator roles are routed only to their authorized workspace navigation',()=>{
   assert.ok(html.includes("function applyRoleNavigation()"));
   assert.ok(html.includes("$$('[data-page]').forEach(button=>{button.hidden="));
   assert.ok(html.includes("$$('[data-page]').forEach(b=>b.classList.toggle('active'"));
