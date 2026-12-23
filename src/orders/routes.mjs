@@ -1,6 +1,7 @@
 const validAddress=b=>typeof b.label==='string'&&b.label.trim().length>0&&b.label.trim().length<=40&&typeof b.recipientName==='string'&&b.recipientName.trim().length>0&&b.recipientName.trim().length<=160&&typeof b.phone==='string'&&/^[0-9+() -]{7,20}$/.test(b.phone)&&typeof b.line1==='string'&&b.line1.trim().length>=3&&b.line1.trim().length<=200&&typeof b.locality==='string'&&b.locality.trim().length>=2&&typeof b.city==='string'&&b.city.trim().length>=2&&typeof b.state==='string'&&b.state.trim().length>=2&&typeof b.postalCode==='string'&&/^[0-9]{6}$/.test(b.postalCode);
 const addressShape=r=>({id:r.id,label:r.label,recipientName:r.recipient_name,phone:r.phone,line1:r.line1,line2:r.line2,landmark:r.landmark,locality:r.locality,city:r.city,state:r.state,postalCode:r.postal_code,countryCode:r.country_code,isDefault:r.is_default});
 const milli=value=>{const s=String(value);if(!/^\d+(?:\.\d{1,3})?$/.test(s))return null;const [whole,frac='']=s.split('.');return BigInt(whole)*1000n+BigInt((frac+'000').slice(0,3));};
+const validIsoDate=value=>{if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const date=new Date(value+'T00:00:00.000Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;};
 const orderShape=r=>({id:r.id,customerId:r.customer_id,cycleId:r.cycle_id,orderType:r.order_type,fulfilmentStatus:r.fulfilment_status,paymentStatus:r.payment_status,currency:String(r.currency??'INR').trim(),subtotalMinor:String(r.subtotal_minor),discountMinor:String(r.discount_minor),taxMinor:String(r.tax_minor),totalMinor:String(r.total_minor),deliveryDate:r.delivery_date,createdAt:r.created_at,updatedAt:r.updated_at});
 export async function handleOrderRoutes(ctx){
  const {req,res,cid,path,method,auth,db,bodyJson,transaction,audit,send,fail,requireRole,uuid}=ctx;
@@ -40,7 +41,7 @@ export async function handleOrderRoutes(ctx){
  }
  if(method==='POST'&&path==='/api/v1/customers/me/orders/preview'){
   requireRole(auth,'customer');const b=await bodyJson(req);
-  if(!uuid.test(b.cycleId)||!uuid.test(b.addressId)||typeof b.deliveryDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(b.deliveryDate))fail(422,'ORDER_PREVIEW_VALIDATION','Choose a cycle, delivery address and valid delivery date.');
+  if(!uuid.test(b.cycleId)||!uuid.test(b.addressId)||!validIsoDate(b.deliveryDate))fail(422,'ORDER_PREVIEW_VALIDATION','Choose a cycle, delivery address and valid delivery date.');
   const r=await db.query(`SELECT gc.id AS cycle_id,gc.code,gc.delivery_from::text AS delivery_from_text,gc.delivery_to::text AS delivery_to_text,gc.cutoff_at,ca.*,bv.id AS basket_version_id,bi.product_id,bi.quantity::text,p.name AS product_name,p.base_unit,p.price_minor,p.currency
    FROM grocery_cycles gc JOIN customer_addresses ca ON ca.id=$2 AND ca.tenant_id=gc.tenant_id AND ca.customer_id=$3 AND ca.active=true
    JOIN baskets ba ON ba.tenant_id=gc.tenant_id AND ba.customer_id=$3 AND ba.status='ACTIVE'
@@ -57,7 +58,7 @@ export async function handleOrderRoutes(ctx){
  if(method==='POST'&&path==='/api/v1/customers/me/orders'){
   requireRole(auth,'customer');const b=await bodyJson(req);const key=req.headers['idempotency-key'];
   if(typeof key!=='string'||key.length<8||key.length>128)fail(422,'IDEMPOTENCY_KEY_REQUIRED','Submit a unique Idempotency-Key header between 8 and 128 characters.');
-  if(!uuid.test(b.cycleId)||!uuid.test(b.addressId)||typeof b.deliveryDate!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(b.deliveryDate))fail(422,'ORDER_VALIDATION','Choose a cycle, delivery address and valid delivery date.');
+  if(!uuid.test(b.cycleId)||!uuid.test(b.addressId)||!validIsoDate(b.deliveryDate))fail(422,'ORDER_VALIDATION','Choose a cycle, delivery address and valid delivery date.');
   const created=await transaction(async c=>{
    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[auth.tenantId+':'+auth.userId+':'+key]);
    const prior=await c.query('SELECT * FROM orders WHERE tenant_id=$1 AND customer_id=$2 AND idempotency_key=$3',[auth.tenantId,auth.userId,key]);if(prior.rowCount)return {order:prior.rows[0],replayed:true};
