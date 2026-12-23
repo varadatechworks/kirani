@@ -25,7 +25,7 @@ test('every browser script referenced by the app exists and parses',()=>{
   for(const name of pageScripts){
     const file=new URL(name,publicDir);
     assert.ok(existsSync(file),name+' must exist');
-    assert.doesNotThrow(()=>new Script(readFileSync(file,'utf8')),name+' must parse');
+    assert.doesNotThrow(()=>new Script(readFileSync(file,'utf8'),{filename:name}),name+' must parse');
     assert.ok(html.includes('src="/'+name+'"'),name+' must be loaded by the application');
   }
 });
