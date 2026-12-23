@@ -31,10 +31,12 @@ function validateUpload({ fileName, contentType, bytes }) {
 }
 
 async function cleanup(storage, ...keys) {
+  const failed = new Set();
   for (const key of new Set(keys.filter(Boolean))) {
     try { await storage.deleteObject({ key }); }
-    catch { /* Keep objects private; provider lifecycle policy must purge abandoned objects. */ }
+    catch { failed.add(key); /* Provider lifecycle policy must purge any abandoned private objects. */ }
   }
+  return failed;
 }
 
 export function createPrivateDocumentUploadService({ pool, storage, scanner, provider }) {
@@ -56,6 +58,7 @@ export function createPrivateDocumentUploadService({ pool, storage, scanner, pro
       const quarantineKey = `quarantine/${tenantId}/${ownerId}/${id}`;
       const privateKey = `private/${tenantId}/${ownerId}/${id}`;
       let finalKey = null;
+      let quarantineCleaned = false;
       try {
         const stored = await storage.uploadQuarantine({ key: quarantineKey, body: bytes, contentType, metadata: { tenantId, ownerId, sha256 } });
         if (!stored || stored.key !== quarantineKey) throw new PrivateDocumentError(502, 'DOCUMENT_STORAGE_FAILED', 'Private quarantine storage did not confirm the expected object key.');
@@ -70,14 +73,15 @@ export function createPrivateDocumentUploadService({ pool, storage, scanner, pro
         const promoted = await storage.promotePrivate({ sourceKey: quarantineKey, destinationKey: privateKey, contentType });
         if (!promoted || promoted.key !== privateKey) throw new PrivateDocumentError(502, 'DOCUMENT_STORAGE_PROMOTION_FAILED', 'The scanned document could not be moved into private storage.');
         finalKey = privateKey;
-        await cleanup(storage, quarantineKey);
+        const cleanupFailures = await cleanup(storage, quarantineKey);
+        quarantineCleaned = !cleanupFailures.has(quarantineKey);
         await pool.query(`INSERT INTO private_storage_objects
           (id,tenant_id,owner_id,storage_provider,object_key,file_name,content_type,size_bytes,sha256,scan_status,scanned_at)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'CLEAN',now())`,
         [id, tenantId, ownerId, provider.trim(), privateKey, metadata.fileName, metadata.contentType, metadata.sizeBytes, sha256]);
         return { id, fileName: metadata.fileName, contentType: metadata.contentType, sizeBytes: metadata.sizeBytes, sha256, scanStatus: 'CLEAN' };
       } catch (error) {
-        await cleanup(storage, finalKey, quarantineKey);
+        await cleanup(storage, finalKey, quarantineCleaned ? null : quarantineKey);
         throw error;
       }
     }
