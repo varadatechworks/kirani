@@ -134,8 +134,8 @@ test('connected customer and farmer views suppress static demo placeholders',()=
 
 test('connected operator roles are routed only to their authorized workspace navigation',()=>{
   assert.ok(html.includes("function applyRoleNavigation()"));
-  assert.ok(html.includes("$('[data-page]').forEach(button=>{button.hidden="));
-  assert.ok(html.includes("$('[data-page]').forEach(b=>b.classList.toggle('active'"));
+  assert.ok(html.includes("$$('[data-page]').forEach(button=>{button.hidden="));
+  assert.ok(html.includes("$$('[data-page]').forEach(b=>b.classList.toggle('active'"));
   assert.ok(html.includes("setPage(kiraniUser.roles.includes('delivery_operator')?'delivery':'processing')"));
   assert.ok(html.includes("currentPage==='delivery'&&kiraniUser.roles.includes('delivery_operator')"));
   assert.ok(html.includes("currentPage==='processing'&&kiraniUser.roles.includes('mill_operator')"));
