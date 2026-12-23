@@ -123,5 +123,6 @@ test('disconnected demo mode provides clickable sample workspaces without API ca
   assert.ok(demo.includes('window.renderKiraniDemoWorkspace=render'));
   assert.ok(demo.includes('Nothing was sent to Kirani API.'));
   assert.ok(html.includes('src="/demo-workspaces.js"'));
-  assert.ok(html.includes('else if(window.renderKiraniDemoWorkspace)'));\n  for(const page of ['processing','packing','delivery'])assert.ok(html.includes('data-page=\\\"'+page+'\\\"'),'missing operational navigation item '+page);
+  assert.ok(html.includes('else if(window.renderKiraniDemoWorkspace)'));
+  for(const page of ['processing','packing','delivery'])assert.ok(html.includes('data-page="'+page+'"'),'missing operational navigation item '+page);
 });
