@@ -732,6 +732,8 @@ test('PostgreSQL-backed admin, farmer and customer API workflow', {skip:!databas
   const deliveryDate=(await pool.query('SELECT (current_date+1)::text AS d')).rows[0].d;
   const preview=await call('customer','/customers/me/orders/preview',{method:'POST',body:JSON.stringify({cycleId:cycle,addressId:address.data.id,deliveryDate})});
   assert.equal(preview.status,200);assert.equal(preview.data.items.length,1);assert.equal(preview.data.totalMinor,'17000');
+   const invalidCalendarPreview=await call('customer','/customers/me/orders/preview',{method:'POST',body:JSON.stringify({cycleId:cycle,addressId:address.data.id,deliveryDate:'2026-02-31'})});assert.equal(invalidCalendarPreview.status,422);assert.equal(invalidCalendarPreview.error.code,'ORDER_PREVIEW_VALIDATION');
+   const invalidCalendarOrder=await call('customer','/customers/me/orders',{method:'POST',headers:{'idempotency-key':'ci-invalid-date-'+randomUUID()},body:JSON.stringify({cycleId:cycle,addressId:address.data.id,deliveryDate:'2026-02-31'})});assert.equal(invalidCalendarOrder.status,422);assert.equal(invalidCalendarOrder.error.code,'ORDER_VALIDATION');
   const idempotencyKey='ci-order-'+randomUUID();
   const orderOptions={method:'POST',headers:{'idempotency-key':idempotencyKey},body:JSON.stringify({cycleId:cycle,addressId:address.data.id,deliveryDate})};
   const simultaneous=await Promise.all([call('customer','/customers/me/orders',orderOptions),call('customer','/customers/me/orders',orderOptions)]);
