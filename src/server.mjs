@@ -42,6 +42,11 @@ const types = { '.html':'text/html; charset=utf-8', '.webmanifest':'application/
 const rateLimit=process.env.API_RATE_LIMIT_STORE==='postgres'
  ?createPostgresRateLimiter({db:pool,limit:Number(process.env.API_RATE_LIMIT_PER_MINUTE??120),windowMs:Number(process.env.API_RATE_WINDOW_MS??60_000),trustProxy:process.env.TRUST_PROXY==='true',keySecret:process.env.RATE_LIMIT_KEY_SECRET??process.env.AUTH_JWT_SECRET})
  :createRateLimiter({limit:Number(process.env.API_RATE_LIMIT_PER_MINUTE??120),windowMs:Number(process.env.API_RATE_WINDOW_MS??60_000),trustProxy:process.env.TRUST_PROXY==='true'});
+const rateLimitCleanupTimer=setInterval(async()=>{
+ if(typeof rateLimit.prune!=='function')return;
+ try{const removed=await rateLimit.prune();if(removed)process.stdout.write(JSON.stringify({event:'maintenance_completed',task:'api_rate_limit_cleanup',removed})+'\\n');}
+ catch(error){process.stderr.write(JSON.stringify({event:'maintenance_failed',task:'api_rate_limit_cleanup',errorCode:error?.code??'RATE_LIMIT_CLEANUP_FAILED'})+'\\n');}
+},Math.max(60_000,maintenanceIntervalMs));rateLimitCleanupTimer.unref?.();
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 class HttpError extends Error { constructor(status,code,message){super(message);this.status=status;this.code=code;} }
 const fail=(status,code,message)=>{throw new HttpError(status,code,message)};
@@ -316,5 +321,5 @@ server.requestTimeout=30_000;
 server.headersTimeout=15_000;
 server.keepAliveTimeout=5_000;
 server.listen(port,'0.0.0.0',()=>{process.stdout.write(JSON.stringify({event:'server_started',port})+'\n');void runMaintenance();});
-const shutdown=()=>{clearInterval(maintenanceTimer);server.close(async()=>{if(pool)await pool.end();process.exit(0);});};
+const shutdown=()=>{clearInterval(maintenanceTimer);clearInterval(rateLimitCleanupTimer);server.close(async()=>{if(pool)await pool.end();process.exit(0);});};
 process.on('SIGTERM',shutdown);process.on('SIGINT',shutdown);
