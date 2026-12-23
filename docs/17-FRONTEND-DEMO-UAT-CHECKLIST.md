@@ -38,6 +38,7 @@
 - [ ] Verify connected farmer mode hides sample dashboard cards and shows live farm profile, compliance, listings, RFQs, procurement orders and earnings.
 - [ ] Verify delivery-only users see only Delivery navigation; mill-only users see only Processing & QC; users with both roles can switch between both.
 - [ ] Verify connected primary actions are enabled only where implemented and labels match the operation.
+- [ ] Verify web access token remains memory-only and explicit disconnect returns to preview mode.
 - [ ] Verify keyboard-only navigation, visible focus, screen-reader status announcements, and 360px/768px/desktop layouts.
 
 ## Native mobile UAT (Expo app)
