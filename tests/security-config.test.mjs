@@ -36,7 +36,9 @@ test('production security config accepts explicit HTTPS identity, TLS database a
 test('production security config requires trusted proxy forwarding headers to be overwritten', () => {
   const errors = productionSecurityConfigErrors({ ...validProduction, TRUST_PROXY: 'true' });
   assert.ok(errors.some(x => x.includes('overwrite inbound')));
-  assert.deepEqual(productionSecurityConfigErrors({ ...validProduction, TRUST_PROXY: 'true', TRUST_PROXY_HEADER_POLICY: 'overwrite' }), []);
+  assert.ok(productionSecurityConfigErrors({ ...validProduction, TRUST_PROXY: 'true', TRUST_PROXY_HEADER_POLICY: 'overwrite' }).some(x => x.includes('TRUSTED_PROXY_IPS')));
+  assert.deepEqual(productionSecurityConfigErrors({ ...validProduction, TRUST_PROXY: 'true', TRUST_PROXY_HEADER_POLICY: 'overwrite', TRUSTED_PROXY_IPS: '10.0.0.1,10.0.0.2' }), []);
+  assert.ok(productionSecurityConfigErrors({ ...validProduction, TRUST_PROXY: 'true', TRUST_PROXY_HEADER_POLICY: 'overwrite', TRUSTED_PROXY_IPS: 'proxy.internal' }).some(x => x.includes('TRUSTED_PROXY_IPS')));
 });
 
 test('development and test environments keep local database and identity setup available', () => {
