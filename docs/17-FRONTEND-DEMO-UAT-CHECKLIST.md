@@ -7,7 +7,9 @@
 - [ ] Confirm the header shows Preview mode and no credentials are stored in browser storage.
 - [ ] Open Overview, Orders, Catalogue, Farmers, Traceability, Finance, Reports, Support, and Settings from the sidebar.
 - [ ] Confirm each workspace shows the DEMO DATA label and the non-persistence disclaimer.
-- [ ] Confirm the primary dashboard action opens the Orders preview.\n- [ ] Search each workspace table by a full and partial value; confirm no-match feedback and clear-search recovery.\n- [ ] Confirm successful preview submissions retain their success message after the table rerenders.
+- [ ] Confirm the primary dashboard action opens the Orders preview.
+- [ ] Search each workspace table by a full and partial value; confirm no-match feedback and clear-search recovery.
+- [ ] Confirm successful preview submissions retain their success message after the table rerenders.
 
 ## Disconnected workspace interactions
 - [ ] Orders: create a sample order; confirm it appears at the top of the preview table.
@@ -17,7 +19,10 @@
 - [ ] Finance: add a reconciliation note; confirm it appears in the local work queue.
 - [ ] Reports: generate the preview CSV; verify it contains illustrative data only.
 - [ ] Support: create a ticket with a message; confirm it appears in the inbox.
-- [ ] Processing: record a QC result and confirm it appears in the preview queue.\n- [ ] Packing: complete a pack run and confirm the local status update; try zero, fractional and non-numeric package counts.\n- [ ] Delivery: update a delivery status and confirm the local route row.\n- [ ] Settings: confirm session, role, payments, and document-storage limitations are clearly described.
+- [ ] Processing: record a QC result and confirm it appears in the preview queue.
+- [ ] Packing: complete a pack run and confirm the local status update; try zero, fractional and non-numeric package counts.
+- [ ] Delivery: update a delivery status and confirm the local route row.
+- [ ] Settings: confirm session, role, payments, and document-storage limitations are clearly described.
 - [ ] Refresh a preview and confirm the feedback explains that no server request was made.
 
 ## Connected role workspaces (requires authorized test credentials)
