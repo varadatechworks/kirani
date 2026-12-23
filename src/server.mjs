@@ -98,10 +98,10 @@ async function route(req,res,cid){
   const auth=await authenticate(req);const db=requireDb();
 
   if(method==='GET'&&path==='/api/v1/session/sessions'){
-    const result=await db.query(`SELECT id,created_at,expires_at,revoked_at,(id=$3) AS current
+    const result=await db.query(`SELECT id,created_at,expires_at,revoked_at,(id=$3) AS current,(revoked_at IS NULL AND expires_at>now()) AS active
       FROM user_sessions WHERE tenant_id=$1 AND user_id=$2
       ORDER BY created_at DESC,id DESC LIMIT 50`,[auth.tenantId,auth.userId,auth.sessionId]);
-    return send(res,result.rows.map(row=>({id:row.id,createdAt:row.created_at,expiresAt:row.expires_at,revokedAt:row.revoked_at,current:row.current,active:!row.revoked_at&&new Date(row.expires_at).getTime()>Date.now()})),cid);
+    return send(res,result.rows.map(row=>({id:row.id,createdAt:row.created_at,expiresAt:row.expires_at,revokedAt:row.revoked_at,current:row.current,active:row.active})),cid);
   }
   const revokeOneSession=path.match(/^\/api\/v1\/session\/sessions\/([0-9a-f-]{36})\/revoke$/i);
   if(method==='POST'&&revokeOneSession){
