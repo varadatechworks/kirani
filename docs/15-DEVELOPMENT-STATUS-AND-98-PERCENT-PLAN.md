@@ -44,6 +44,16 @@ These are point-in-time runs, not proof that every later commit or every workflo
 - Private-document upload validation/cleanup and refund maker-checker negative tests were expanded. CI also exposed and verified a navigation collection bug fix.
 - These are code/CI checks. They do not close the outstanding production identity-provider, live Razorpay refund, bank payout, secure storage/scanner, privacy retention, monitoring/restore, or UAT gates.
 
+
+## Identity/session lifecycle increment — 2026-12-24
+
+- Added authenticated `GET /api/v1/session/sessions`: returns the user's most recent 50 sessions with creation/expiry/revocation timestamps and current/active flags. It never returns access tokens or token hashes.
+- Added `POST /api/v1/session/sessions/:id/revoke`: revokes one other active session only when it belongs to the same authenticated user and tenant; current-session revocation is rejected here, unknown cross-user/cross-tenant IDs return not found, and expired/revoked sessions cannot be re-revoked.
+- Selective revocation is transactional and audited. Existing current-session and revoke-all-other-session routes remain intact.
+- CI on commit `fe9bb41691b6d739eb7de4da651a30dab9417c29` passed PostgreSQL migrations, dependency audit and `npm run check`; 154 tests passed with zero failures.
+- CodeQL for this commit is still running at the time of this update.
+- These endpoints improve session control but do not replace a production IdP, MFA/OTP delivery, recovery, refresh-token rotation or device fingerprinting.
+
 ## 2. Requirement-area status
 
 | Requirement area | Current implementation position | Remaining evidence/work |
