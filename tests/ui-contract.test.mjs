@@ -13,7 +13,8 @@ const pageScripts=[
   'packing-workspace.js',
   'delivery-workspace.js',
   'admin-procurement.js',
-  'finance-workspace.js'
+  'finance-workspace.js',
+  'demo-workspaces.js'
 ];
 
 test('every browser script referenced by the app exists and parses',()=>{
@@ -105,4 +106,14 @@ test('admin navigation opens connected procurement, traceability and settings wo
   assert.ok(html.includes('id=\'settingsPanel\''));
   assert.ok(html.includes('Credentials are not written to browser storage.'));
   assert.ok(html.includes('Never use preview figures for operational or financial decisions.'));
+});
+
+
+test('disconnected demo mode provides clickable sample workspaces without API calls',()=>{
+  const demo=readFileSync(new URL('demo-workspaces.js',publicDir),'utf8');
+  for(const page of ['orders','catalogue','farmers','traceability','finance','reports','support','settings'])assert.ok(demo.includes(page+':{'),'missing preview workspace '+page);
+  assert.ok(demo.includes('window.renderKiraniDemoWorkspace=render'));
+  assert.ok(demo.includes('Nothing was sent to Kirani API.'));
+  assert.ok(html.includes('src="/demo-workspaces.js"'));
+  assert.ok(html.includes('else if(window.renderKiraniDemoWorkspace)'));
 });
