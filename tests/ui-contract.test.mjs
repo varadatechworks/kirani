@@ -117,6 +117,16 @@ test('demo workspaces keep preview actions local and provide real feedback',()=>
   assert.ok(demo.includes('Nothing was sent to Kirani API.'),'local actions must disclose that no API call was made');
 });
 
+test('connected operator roles are routed only to their authorized workspace navigation',()=>{
+  assert.ok(html.includes("function applyRoleNavigation()"));
+  assert.ok(html.includes("$('[data-page]').forEach(button=>{button.hidden="));
+  assert.ok(html.includes("$('[data-page]').forEach(b=>b.classList.toggle('active'"));
+  assert.ok(html.includes("setPage(kiraniUser.roles.includes('delivery_operator')?'delivery':'processing')"));
+  assert.ok(html.includes("currentPage==='delivery'&&kiraniUser.roles.includes('delivery_operator')"));
+  assert.ok(html.includes("currentPage==='processing'&&kiraniUser.roles.includes('mill_operator')"));
+  assert.ok(html.includes("$('#primaryAction').disabled=!canUsePrimary"));
+});
+
 test('demo workspaces provide searchable tables, validation and accessible durable feedback',()=>{
   const demo=readFileSync(new URL('demo-workspaces.js',publicDir),'utf8');
   assert.ok(demo.includes('id="demoSearch" type="search"'));
