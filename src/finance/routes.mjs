@@ -13,7 +13,9 @@ export async function handleRazorpayWebhook(ctx){
  let supplied;try{supplied=Buffer.from(signature,'hex')}catch{supplied=Buffer.alloc(0)}
  if(supplied.length!==expected.length||!timingSafeEqual(supplied,expected))fail(401,'PAYMENT_WEBHOOK_SIGNATURE_INVALID','Payment provider signature could not be verified.');
  let payload;try{payload=JSON.parse(raw.toString('utf8'))}catch{fail(400,'PAYMENT_WEBHOOK_INVALID_JSON','Payment provider payload is invalid.')}
- const eventId=String(req.headers['x-razorpay-event-id']||createHash('sha256').update(raw).digest('hex'));
+ // The event-id header is not part of Razorpay's body HMAC. Derive the replay key
+ // exclusively from the signed raw body so an unsigned header cannot bypass idempotency.
+ const eventId=createHash('sha256').update(raw).digest('hex');
  const eventType=String(payload.event||''),payment=payload.payload?.payment?.entity,providerOrderId=payment?.order_id;
  if(!['payment.captured','payment.failed'].includes(eventType)||typeof providerOrderId!=='string'||typeof payment?.id!=='string')return send(res,200,{received:true,ignored:true,eventType},cid),true;
  const safePayload={event:eventType,payment:{id:payment.id,order_id:providerOrderId,amount:payment.amount??null,currency:payment.currency??null,status:payment.status??null}};
