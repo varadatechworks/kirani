@@ -1,0 +1,39 @@
+# Kirani Front-end Demo UAT Checklist
+
+**Scope:** Front-end only. Backend, payment-provider execution, persistent writes, and end-to-end integration are intentionally deferred.
+
+## Demo entry and navigation
+- [ ] Open the admin dashboard with no API token connected.
+- [ ] Confirm the header shows Preview mode and no credentials are stored in browser storage.
+- [ ] Open Overview, Orders, Catalogue, Farmers, Traceability, Finance, Reports, Support, and Settings from the sidebar.
+- [ ] Confirm each workspace shows the DEMO DATA label and the non-persistence disclaimer.
+- [ ] Confirm the primary dashboard action opens the Orders preview.
+
+## Disconnected workspace interactions
+- [ ] Orders: create a sample order; confirm it appears at the top of the preview table.
+- [ ] Catalogue: add a product; confirm it appears as Draft; try a duplicate SKU and confirm a useful validation message.
+- [ ] Farmers: add a sample farmer; approve and request changes on a sample record; confirm the status updates locally.
+- [ ] Traceability: register a sample batch; confirm it appears in the batch table.
+- [ ] Finance: add a reconciliation note; confirm it appears in the local work queue.
+- [ ] Reports: generate the preview CSV; verify it contains illustrative data only.
+- [ ] Support: create a ticket with a message; confirm it appears in the inbox.
+- [ ] Settings: confirm session, role, payments, and document-storage limitations are clearly described.
+- [ ] Refresh a preview and confirm the feedback explains that no server request was made.
+
+## Connected role workspaces (requires authorized test credentials)
+- [ ] Admin: dashboard, monthly cycles, catalogue, procurement/RFQ, traceability, finance, packing, settings.
+- [ ] Farmer: listings, RFQ quotations, compliance document status and expiry messaging.
+- [ ] Mill/processing operator: intake, processing batches, QC and output feedback.
+- [ ] Packing operator: pick/pack, label and completion feedback.
+- [ ] Delivery operator: assignment, GPS permission denial, location capture and delivery status.
+- [ ] Customer: catalogue, basket, checkout, order history and order status.
+- [ ] Verify 401/403, validation, conflict, throttling, server and connectivity messages.
+- [ ] Verify keyboard-only navigation, visible focus, screen-reader status announcements, and 360px/768px/desktop layouts.
+
+## Release gates
+- [ ] Run `npm run check` on the branch and resolve every failure.
+- [ ] Run CodeQL and confirm success.
+- [ ] Complete the manual checks above on a browser/device; record browser, viewport, role and result.
+- [ ] Do not present preview data as live operational, inventory, supplier or financial data.
+
+**Current evidence note:** disconnected preview interactions are implemented and covered by UI contract assertions. Manual browser/device UAT has not been recorded in this document. A CI failure in the private-document cleanup test is outside this front-end-only scope; resolve it when backend work resumes. 
