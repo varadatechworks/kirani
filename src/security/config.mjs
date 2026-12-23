@@ -42,6 +42,7 @@ export function productionSecurityConfigErrors(env = process.env) {
   if (!Number.isSafeInteger(idleTransactionTimeout) || idleTransactionTimeout < 1000 || idleTransactionTimeout > 300000) errors.push('DB_IDLE_TRANSACTION_TIMEOUT_MS must be an integer between 1000 and 300000.');
   const poolMax = Number(env.DB_POOL_MAX ?? 10);
   if (!Number.isSafeInteger(poolMax) || poolMax < 1 || poolMax > 100) errors.push('DB_POOL_MAX must be an integer between 1 and 100.');
+  if (env.API_RATE_LIMIT_STORE !== 'postgres') errors.push('API_RATE_LIMIT_STORE=postgres is required for shared production rate limiting.');
   const limit = Number(env.API_RATE_LIMIT_PER_MINUTE ?? 120);
   const windowMs = Number(env.API_RATE_WINDOW_MS ?? 60_000);
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100_000) errors.push('API_RATE_LIMIT_PER_MINUTE must be an integer between 1 and 100000.');
