@@ -5,6 +5,7 @@
 ## Demo entry and navigation
 - [ ] Open the admin dashboard with no API token connected.
 - [ ] Confirm the header shows Preview mode and no credentials are stored in browser storage.
+- [ ] Connect with a short-lived token, verify the button changes to Disconnect, then disconnect and confirm a reload returns to preview mode.
 - [ ] Open Overview, Orders, Catalogue, Farmers, Traceability, Finance, Reports, Support, and Settings from the sidebar.
 - [ ] Confirm each workspace shows the DEMO DATA label and the non-persistence disclaimer.
 - [ ] Confirm the primary dashboard action opens the Orders preview.
@@ -45,6 +46,7 @@
 - [ ] Mill operator: load assigned processing jobs, record stage outputs and QC, verify mass-balance validation and success/error feedback.
 - [ ] Delivery operator: load assigned routes, select an assignment, test GPS permission granted and denied, record delivered/refused quantities and submit POD.
 - [ ] Admin: dashboard, procurement reconciliation, farmer settlement details and refresh/error handling.
+- [ ] Verify web access token remains memory-only and explicit disconnect returns to preview mode.
 - [ ] Verify access token is kept in secure device storage, sign-out removes it, and a 401 clears the expired token.
 - [ ] Verify keyboard/screen-reader labels, Android small-screen layout, loading/busy state and recovery after connectivity loss.
 - [ ] Record the device model, OS, app build, role and result; do not mark unexecuted device checks as passed.
