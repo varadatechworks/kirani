@@ -117,6 +117,18 @@ test('demo workspaces keep preview actions local and provide real feedback',()=>
   assert.ok(demo.includes('Nothing was sent to Kirani API.'),'local actions must disclose that no API call was made');
 });
 
+test('demo workspaces provide searchable tables, validation and accessible durable feedback',()=>{
+  const demo=readFileSync(new URL('demo-workspaces.js',publicDir),'utf8');
+  assert.ok(demo.includes('id="demoSearch" type="search"'));
+  assert.ok(demo.includes("addEventListener('input',applySearch)"));
+  assert.ok(demo.includes('id="demoNoResults" class="muted hidden" role="status"'));
+  assert.ok(demo.includes('Complete every required field before submitting.'));
+  assert.ok(demo.includes('Package count must be a whole number greater than zero.'));
+  assert.ok(demo.includes('render(page,p.action+'));
+  assert.ok(demo.includes('Nothing was sent to Kirani API.'));
+  assert.ok(demo.includes('toLocaleLowerCase()'));
+});
+
 test('disconnected demo mode provides clickable sample workspaces without API calls',()=>{
   const demo=readFileSync(new URL('demo-workspaces.js',publicDir),'utf8');
   for(const page of ['orders','catalogue','farmers','traceability','finance','reports','support','settings','processing','packing','delivery'])assert.ok(demo.includes(page+':{'),'missing preview workspace '+page);
