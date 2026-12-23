@@ -59,7 +59,7 @@ test('trusted proxy accepts only a single valid forwarded IP address',()=>{
  // Chains, hostnames and malformed addresses fall back to the socket peer.
  assert.equal(limiter.consume(request('198.51.100.9, 10.0.0.1','10.0.0.4'),1003).allowed,true);
  assert.equal(limiter.consume(request('attacker.example','10.0.0.4'),1004).allowed,false);
- assert.equal(limiter.consume(request(' 203.0.113.8 '),1005).allowed,true);
+ assert.equal(limiter.consume(request(' 192.0.2.44 '),1005).allowed,true);
 });
 test('rate limiter rejects non-finite clock input and invalid proxy option',()=>{
  const limiter=createRateLimiter();
