@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { createPrivateDocumentUploadService, PrivateDocumentError } from '../src/compliance/private-document-service.mjs';
 
 const pdf = Buffer.from('%PDF-1.7\\nsecure fixture');
-function fixture({ scanStatus = 'CLEAN', failInsert = false, failPromoteAfterWrite = false, failQuarantineDeleteOnce = false, configured = true } = {}) {
+function fixture({ scanStatus = 'CLEAN', failInsert = false, failPromoteAfterWrite = false, failQuarantineDeleteOnce = false, failQuarantineDeleteAlways = false, configured = true } = {}) {
   const state = { calls: [], rows: [], deletedKeys: [] };
   const pool = configured ? { async query(sql, params) {
     state.calls.push('register');
@@ -15,7 +15,7 @@ function fixture({ scanStatus = 'CLEAN', failInsert = false, failPromoteAfterWri
   const storage = configured ? {
     async uploadQuarantine(input) { state.calls.push('quarantine'); state.quarantine = input; return { key: input.key }; },
     async promotePrivate(input) { state.calls.push('promote'); state.promoted = input; if (failPromoteAfterWrite) throw new Error('promotion acknowledgement lost'); return { key: input.destinationKey }; },
-    async deleteObject(input) { state.calls.push('delete'); state.deletedKeys.push(input.key); if (failQuarantineDeleteOnce && input.key.startsWith('quarantine/')) { failQuarantineDeleteOnce = false; throw new Error('temporary storage cleanup failure'); } state.deleted = input.key; }
+    async deleteObject(input) { state.calls.push('delete'); state.deletedKeys.push(input.key); if ((failQuarantineDeleteAlways || failQuarantineDeleteOnce) && input.key.startsWith('quarantine/')) { if (failQuarantineDeleteOnce) failQuarantineDeleteOnce = false; throw new Error('temporary storage cleanup failure'); } state.deleted = input.key; }
   } : null;
   const scanner = configured ? { async scanPrivateObject(input) { state.calls.push('scan'); state.scanInput = input; return { status: scanStatus, key: input.key, sha256: input.sha256 }; } } : null;
   return { state, service: createPrivateDocumentUploadService({ pool, storage, scanner, provider: configured ? 'test-private' : '' }) };
@@ -98,6 +98,36 @@ test('quarantine cleanup is retried only when the first deletion failed', async 
   assert.equal(f.state.deletedKeys.filter(key => key.startsWith('quarantine/')).length, 2);
   assert.equal(f.state.deletedKeys.filter(key => key.startsWith('private/')).length, 1);
   assert.equal(f.state.deleted.startsWith('quarantine/'), true);
+});
+
+
+test('unsafe names, empty content and unsupported media types fail before any storage write', async () => {
+  const invalid = [
+    { fileName: '' },
+    { fileName: '   ' },
+    { fileName: '.' },
+    { fileName: '..' },
+    { fileName: 'bad' + String.fromCharCode(1) + 'name.pdf' },
+    { fileName: 'x'.repeat(161) },
+    { fileName: 'folder/file.pdf' },
+    { fileName: 'folder\\\\file.pdf' },
+    { bytes: Buffer.alloc(0) },
+    { contentType: 'text/plain' },
+    { contentType: 'image/jpeg', bytes: Buffer.from('%PDF-1.7') }
+  ];
+  for (const change of invalid) {
+    const f = fixture();
+    await assert.rejects(() => f.service.upload({ ...input, ...change }), PrivateDocumentError);
+    assert.deepEqual(f.state.calls, [], 'invalid upload must not reach storage or scanner');
+  }
+});
+
+test('quarantine cleanup retries once and preserves the original database error if cleanup remains unavailable', async () => {
+  const f = fixture({ failInsert: true, failQuarantineDeleteAlways: true });
+  await assert.rejects(() => f.service.upload(input), /database unavailable/);
+  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('quarantine/')).length, 2);
+  assert.equal(f.state.deletedKeys.filter(key => key.startsWith('private/')).length, 1);
+  assert.equal(f.state.calls.at(-1), 'delete');
 });
 
 test('document owner context is mandatory', async () => {
