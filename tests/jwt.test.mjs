@@ -57,3 +57,19 @@ test('accepts a prior signing key only during an explicit rotation overlap',()=>
   assert.throws(()=>verifyAccessToken(oldToken,{secrets:[secret,'short'],now:1_900_000_000}));
   assert.throws(()=>verifyAccessToken(oldToken,{secrets:[secret,oldSecret,oldSecret],now:1_900_000_000}));
 });
+
+test('rejects non-canonical or malformed compact JWT segments',()=>{
+  const valid=sign(claims);
+  const [header,payload,signature]=valid.split('.');
+  const options={secret,issuer:claims.iss,audience:claims.aud,now:1_900_000_000};
+  for(const token of [
+    header+'=.'+payload+'.'+signature,
+    header+'.'+payload+'=.'+signature,
+    header+'.'+payload+'.'+signature+'=',
+    header+'.'+payload+'.'+signature+'.extra',
+    header+'..'+signature,
+    Buffer.from('[]').toString('base64url')+'.'+payload+'.'+signature,
+    header+'.'+Buffer.from('[]').toString('base64url')+'.'+signature,
+    header+'.'+payload+'.'+Buffer.from('short').toString('base64url')
+  ])assert.throws(()=>verifyAccessToken(token,options));
+});
